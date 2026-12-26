@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Un entrepôt : toit à deux pans et porte à rideau (mêmes tracés que bureau/packaging/icone.py) -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineJoin="round" android:strokeLineCap="round"
-        android:pathData="M27,50 L54,37 L81,50 M33,49 L33,76 L75,76 L75,49 M43,76 L43,59 L65,59 L65,76 M43,65 L65,65 M43,70.5 L65,70.5" />
-</vector>

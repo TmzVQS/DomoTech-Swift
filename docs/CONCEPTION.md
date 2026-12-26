@@ -519,7 +519,11 @@ dans le dépôt ni dans GitHub Actions, à sauvegarder : perdue, plus aucune mis
 donc un brouillon, attend les fichiers de GitHub Actions, les signe ici, puis publie. La 1.3.3 elle-même est encore installée
 par l'ancien code, qui ne vérifie pas ; la protection commence à la version suivante.
 
-## DomoTech pour Mac en Swift (branche `macOS`, 2026-12-26)
+## DomoTech-Swift (2026-12-26)
+
+**Depuis la 2.3.0, un projet à part** (TmzVQS/DomoTech-Swift, demande de l'utilisateur), né de la branche `macOS` de TmzVQS/DomoTech
+avec tout son historique. DomoTech = Rust, pour Mac, Linux et Windows, et le téléphone Android ; DomoTech-Swift = Mac et iPhone.
+`bureau/` est une copie du moteur de DomoTech : reporter chaque correction dans les deux projets.
 
 Demande de l'utilisateur : une appli Mac native, au visuel proche de Santé, pour suivre santé, sport et repas depuis
 l'iPhone. Elle remplace seulement Moni-vie et Moni-sport ; Calendrimoi, NutriFood et MéloDyx restent. **Pas d'onglet
@@ -536,7 +540,8 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   `MacLink.swift`) : l'iPhone s'engage sur sa clé (empreinte) avant de voir celle du Mac, puis code à 6 chiffres à
   comparer ; chaque message a un numéro croissant et un sceau HMAC vérifié **avant** de lire le corps. 32 connexions au plus,
   coupées après 3 min de silence.
-- **Mises à jour** : versions `macos-vX.Y.Z`, jamais « latest » (le téléphone et l'appli Rust y cherchent les leurs).
+- **Mises à jour** : `version.json` de la dernière version, téléchargé comme un fichier : l'API de GitHub refuse (403) après 60 demandes
+  par heure et par connexion. Les 2.1 et 2.2 cherchent encore `macos-v…` dans TmzVQS/DomoTech : la 2.3.0 y est aussi, comme passerelle.
   Fichier signé Ed25519 par `mac/signature-maj.cle` (**sur le Mac de publication seulement, à sauvegarder**) ; l'appli refuse
   un fichier non signé. Publier : `mac/release.sh x.y.z "notes"`.
 - **Signature Apple** : aucune (ad hoc, avec « hardened runtime »). Le certificat de développement contient l'adresse
@@ -566,7 +571,11 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   et poids, faits de la semaine, liens entre habitudes et mesures. Règles : comparer la personne à elle-même ; ne rien afficher
   sans assez de jours ; un lien doit résister au hasard (Spearman sur l'écart à la tendance de 4 semaines, nombre de jours corrigé
   de l'autocorrélation, Benjamini-Hochberg à 5 %) et se dit « va ensemble », jamais « cause ».
-- **Apparence (2.2.0)** : barre d'outils de SwiftUI (`sceneBridgingOptions`), donc le verre de macOS 26 et plus. Dans cette
+- **Apparence (2.3.0)** : macOS ne donne Liquid Glass qu'à une appli qui se dit construite avec le SDK 26 ou plus récent. `build.sh`
+  l'inscrit (`-platform_version`) et vérifie ; sans lui, SwiftPM inscrivait 14.0. Le verre reste sur ce qui flotte (barres, bulles),
+  jamais sur les cartes. Réglages : fenêtre AppKit à onglets (`FenetreReglages`). Icône en couches `mac/Icone.icon` (Icon Composer).
+  `cacheDisplay` (`ENTREPOT_CAPTURE`) dessine mal le verre : photographier la vraie fenêtre avec `screencapture -l`, Mac déverrouillé.
+  Barre d'outils de SwiftUI (`sceneBridgingOptions`). Dans cette
   fenêtre gérée à la main, ni le bouton de la barre latérale ni celui de retour ne sont fournis : `BoutonBarre` et `PageOuverte`.
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
