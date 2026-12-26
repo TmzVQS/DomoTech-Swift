@@ -9,6 +9,7 @@ struct DomoTechApp: App {
         Settings { EmptyView() }
             .commands {
                 CommandGroup(replacing: .appSettings) { Button("Réglages…") { FenetreReglages.montre() }.keyboardShortcut(",") }
+                CommandGroup(after: .appInfo) { Button("Rechercher les mises à jour…") { MiseAJour.ici.ouvre() } }
                 CommandGroup(replacing: .newItem) { Button("Ajouter une sauvegarde…") { Fenetre.choisitFichiers() }.keyboardShortcut("o") }
                 CommandGroup(replacing: .help) { Button("Page du projet") { NSWorkspace.shared.open(URL(string: "https://github.com/TmzVQS/DomoTech-Swift")!) } }
                 CommandGroup(after: .newItem) { Button("Demander à l'iPhone") { Reveil.ici.demandeSante() }.keyboardShortcut("r") }
@@ -103,12 +104,17 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 m.addItem(i)
             }
             m.addItem(.separator())
+            let v = e.maj.version.s
+            let u = NSMenuItem(title: v.map { "Installer DomoTech \($0)…" } ?? "Rechercher les mises à jour…", action: #selector(miseAJour), keyEquivalent: "")
+            u.target = self
+            m.addItem(u)
             let g = NSMenuItem(title: "Réglages…", action: #selector(reglages), keyEquivalent: ",")
             g.target = self
             m.addItem(g)
             m.addItem(NSMenuItem(title: "Quitter DomoTech", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         }
     }
+    @MainActor @objc private func miseAJour() { let v = Modele.ici.etat.maj; MiseAJour.ici.ouvre(connue: v.version.s == nil ? nil : v) }
     @MainActor @objc private func reglages() { FenetreReglages.montre() }
     @MainActor @objc private func demande() { Reveil.ici.demandeSante() }
     @MainActor @objc private func ouvre(_ i: NSMenuItem) { Fenetre.montre((i.representedObject as? String).flatMap(Page.init)) }
@@ -354,6 +360,7 @@ enum Essai {
         }
         print("ouverte en", Int(Date().timeIntervalSince1970 * 1000) - debut, "ms"); fflush(stdout)
         if lit("MAJ") != nil { Task { try? await Task.sleep(for: .seconds(5)); print("maj", await Modele.ici.fait("maj.installe") as Any, Modele.ici.message as Any); fflush(stdout) } }
+        if let v = lit("MAJVUE") { MiseAJour.ici.ouvre(); if v == "installe" { Task { try? await Task.sleep(for: .seconds(4)); if case .disponible(let x) = MiseAJour.ici.etat { MiseAJour.ici.installe(x) } } } }
         // Croix rouge (« croix ») ou ⌘W (« w »), puis réouverture : l'appli doit rester là
         if let c = lit("FERME") {
             Task {

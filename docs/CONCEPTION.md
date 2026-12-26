@@ -544,6 +544,8 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   par heure et par connexion. Les 2.1 et 2.2 cherchent encore `macos-v…` dans TmzVQS/DomoTech : la 2.3.0 y est aussi, comme passerelle.
   Fichier signé Ed25519 par `mac/signature-maj.cle` (**sur le Mac de publication seulement, à sauvegarder**) ; l'appli refuse
   un fichier non signé. Publier : `mac/release.sh x.y.z "notes"`.
+  Une seule fenêtre (`MiseAJour.swift`, 2.3.1), ouverte du menu, de la barre des menus, des Réglages et du Résumé : elle cherche, répond
+  (à jour, disponible avec ses nouveautés, erreur) et installe. Une action donne toujours sa réponse là où l'on a cliqué.
 - **Signature Apple** : aucune (ad hoc, avec « hardened runtime »). Le certificat de développement contient l'adresse
   e-mail : ne jamais l'utiliser pour une version publique. Conséquences : « Ouvrir quand même » à la première ouverture,
   accès au trousseau redemandé après une mise à jour, rappels dans notre propre petite fenêtre.

@@ -152,10 +152,8 @@ struct Journal: View {
 
 private func lien(_ v: Bool, _ methode: String) -> Binding<Bool> { Binding(get: { v }, set: { x in Task { if let e = await Modele.ici.fait(methode, ["oui": x]) { Modele.ici.etat = e } } }) }
 
-/// Les messages s'affichent dans la grande fenêtre : ici, la réponse est écrite à côté du bouton.
 struct ReglagesGeneral: View {
     @Bindable var m = Modele.ici
-    @State private var reponse: String?
     var body: some View {
         Form {
             Section("Au quotidien") {
@@ -165,14 +163,7 @@ struct ReglagesGeneral: View {
             }
             Section("Mises à jour") {
                 Toggle("Chercher les mises à jour chaque jour", isOn: lien(m.etat.majAuto.b, "reglage.maj"))
-                LabeledContent {
-                    Button("Chercher maintenant") {
-                        reponse = "Recherche…"
-                        Task {
-                            do { let r = try await Moteur.appel("maj.cherche"); reponse = r.nul ? "DomoTech est à jour." : "La version \(r.version.t) est disponible : voir la page Résumé." } catch { reponse = error.localizedDescription }
-                        }
-                    }
-                } label: { Text("Version \(m.etat.version.t)"); if let reponse { Text(reponse) } }
+                LabeledContent("Version \(m.etat.version.t)") { Button("Rechercher…") { MiseAJour.ici.ouvre() } }
             }
         }
         .formStyle(.grouped)

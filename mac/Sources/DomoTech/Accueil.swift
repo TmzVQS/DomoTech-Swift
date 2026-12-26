@@ -116,18 +116,13 @@ struct PremierPas: View {
 
 struct BandeMaj: View {
     @Bindable var m = Modele.ici
-    @State private var occupe = false
     var body: some View {
         Carte {
             HStack(spacing: 12) {
                 Image(systemName: "arrow.down.circle.fill").font(.title2).foregroundStyle(.tint)
                 VStack(alignment: .leading) { Text("DomoTech \(m.etat.maj.version.t) est disponible").fontWeight(.medium); Text("L'appli se remplace et se rouvre toute seule.").font(.caption).foregroundStyle(.secondary) }
                 Spacer()
-                if occupe { ProgressView(value: m.avanceMaj).frame(width: 120) }
-                else {
-                    if let p = URL(string: m.etat.maj.page.t) { Link("Nouveautés", destination: p) }
-                    Button("Installer") { occupe = true; Task { await m.fait("maj.installe"); occupe = false; m.avanceMaj = nil } }.buttonStyle(.borderedProminent)
-                }
+                Button("Voir et installer") { MiseAJour.ici.ouvre(connue: m.etat.maj) }.buttonStyle(.borderedProminent)
             }
         }
     }
