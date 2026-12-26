@@ -442,7 +442,7 @@ struct PageMesure: View {
         let f = Famille.de(mesure.famille.t)
         let s = r.series.l
         Defile {
-            Picker("Période", selection: $periode) { ForEach(Self.periodes, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 380)
+            Picker("Période", selection: $periode) { ForEach(Self.periodes, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).controlSize(.large).labelsHidden().frame(maxWidth: 380)
             Navigation(titre: r.titre.t, dernier: r.dernier.b, bouge: { d in
                 let (u, n): (Calendar.Component, Int) = ["jour": (.day, 1), "semaine": (.day, 7), "mois": (.month, 1), "6mois": (.day, 182)][periode] ?? (.year, 1)
                 jour = min(Jour.aujourdhui, Jour.plus(jour, d * n, u))

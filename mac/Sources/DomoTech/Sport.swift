@@ -40,7 +40,14 @@ struct Sport: View {
                 else { page }
             }
             .navigationTitle("Sport")
-            .toolbar { if !r.connus.l.isEmpty { ChoixPeriode(periode: $periode) } }
+            .toolbar {
+                if !r.connus.l.isEmpty { ChoixPeriode(periode: $periode) }
+                if r.connus.l.count > 1 || !sport.isEmpty {
+                    ToolbarItem(placement: .automatic) {
+                        Picker("Sport", selection: $sport) { Text("Tous les sports").tag(""); ForEach(r.connus.l, id: \.sport.t) { Text($0.nom.t).tag($0.sport.t) } }.pickerStyle(.menu).help("Sport affiché")
+                    }
+                }
+            }
             .navigationDestination(for: String.self) { Seance(id: $0).modifier(PageOuverte { if !chemin.isEmpty { chemin.removeLast() } }) }
         }
         .task(id: "\(periode) \(Jour.texte(jour)) \(sport) \(m.vSante)") {
@@ -61,13 +68,7 @@ struct Sport: View {
     private var page: some View {
         Defile {
             Fraicheur()
-            HStack(spacing: 12) {
-                Navigation(titre: r.titre.t, dernier: (r.au.dt ?? .now) >= Jour.aujourdhui, bouge: { d in jour = min(Jour.aujourdhui, Jour.plus(jour, d, ["week": .weekOfYear, "month": .month][periode] ?? .year)) }, aujourdhui: { jour = Jour.aujourdhui })
-                Spacer(minLength: 8)
-                if r.connus.l.count > 1 || !sport.isEmpty {
-                    Picker("Sport", selection: $sport) { Text("Tous les sports").tag(""); ForEach(r.connus.l, id: \.sport.t) { Text($0.nom.t).tag($0.sport.t) } }.labelsHidden().fixedSize()
-                }
-            }
+            Navigation(titre: r.titre.t, dernier: (r.au.dt ?? .now) >= Jour.aujourdhui, bouge: { d in jour = min(Jour.aujourdhui, Jour.plus(jour, d, ["week": .weekOfYear, "month": .month][periode] ?? .year)) }, aujourdhui: { jour = Jour.aujourdhui })
             Grille(mini: 165) {
                 kpi("Séances", r.total.seances.n, r.avant.seances.n, nombre(r.total.seances.n))
                 kpi("Durée", r.total.minutes.n, r.avant.minutes.n, duree(minutes: r.total.minutes.n))
@@ -76,7 +77,7 @@ struct Sport: View {
                 if r.total.denivele.n > 0 || r.avant.denivele.n > 0 { kpi("Dénivelé positif", r.total.denivele.n, r.avant.denivele.n, "\(nombre(r.total.denivele.n)) m") }
             }
             Carte {
-                Picker("Montrer", selection: $chiffre) { ForEach(Self.chiffres, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("Montrer", selection: $chiffre) { ForEach(Self.chiffres, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).controlSize(.large).labelsHidden().fixedSize()
                 BarresSport(r: r, chiffre: chiffre, annee: periode == "year", couleur: c).frame(height: 220)
             }
             if r.sports.l.count > 1 {

@@ -175,32 +175,20 @@ struct Evolution: View {
     }
 }
 
-/// Période affichée : flèches, titre et retour à aujourd'hui.
+/// Période affichée, sur toute la largeur : titre à gauche, flèches et retour à aujourd'hui à droite, comme dans Calendrier.
 struct Navigation: View {
     let titre: String
     let dernier: Bool
     let bouge: (Int) -> Void
     var aujourdhui: (() -> Void)?
-    /// Toute la largeur : titre à gauche, flèches à droite, comme dans Calendrier.
-    var large = false
     var body: some View {
-        if large {
-            HStack(spacing: 6) {
-                Text(titre).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.7)
-                Spacer(minLength: 8)
-                Button { bouge(-1) } label: { Image(systemName: "chevron.left") }.buttonBorderShape(.circle).help("Avant").accessibilityLabel("Période d'avant")
-                if let aujourdhui { Button("Aujourd'hui", action: aujourdhui).buttonBorderShape(.capsule).keyboardShortcut("t") }
-                Button { bouge(1) } label: { Image(systemName: "chevron.right") }.buttonBorderShape(.circle).disabled(dernier).help("Après").accessibilityLabel("Période d'après")
-            }.controlSize(.large)
-        } else { serre }
-    }
-    private var serre: some View {
-        HStack(spacing: 8) {
-            Button { bouge(-1) } label: { Image(systemName: "chevron.left") }.help("Avant").accessibilityLabel("Période d'avant")
-            Text(titre).font(.title2.bold()).lineLimit(1).minimumScaleFactor(0.8)
-            Button { bouge(1) } label: { Image(systemName: "chevron.right") }.disabled(dernier).help("Après").accessibilityLabel("Période d'après")
-            if !dernier, let aujourdhui { Button("Aujourd'hui", action: aujourdhui) }
-        }.buttonBorderShape(.circle)
+        HStack(spacing: 6) {
+            Text(titre).font(.title.bold()).lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 8)
+            Button { bouge(-1) } label: { Image(systemName: "chevron.left") }.buttonBorderShape(.circle).help("Avant").accessibilityLabel("Période d'avant")
+            if let aujourdhui { Button("Aujourd'hui", action: aujourdhui).buttonBorderShape(.capsule).keyboardShortcut("t").help("Revenir à aujourd'hui (⌘T)") }
+            Button { bouge(1) } label: { Image(systemName: "chevron.right") }.buttonBorderShape(.circle).disabled(dernier).help("Après").accessibilityLabel("Période d'après")
+        }.controlSize(.large)
     }
 }
 

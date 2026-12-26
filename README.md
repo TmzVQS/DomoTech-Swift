@@ -31,6 +31,7 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 | 🍽️ **Repas** | Ceux de NutriFood, ou d'une appli qui écrit dans Santé, comme MyFitnessPal. |
 | 📅 **Calendrier** | Les rendez-vous de Calendrimoi. Ajoute-les en une phrase (« Dentiste mardi à 8h ») : ils vont aussi dans l'app Calendrier de l'iPhone. |
 | 🎵 **Musique** | Tes écoutes MéloDyx. |
+| 🏠 **Toujours là** | Fermer la fenêtre (croix rouge ou ⌘W) ne quitte pas l'appli : elle continue de recevoir, avec une petite maison dans la barre des menus. Pour l'arrêter : **Quitter DomoTech** (⌘Q). |
 | 🔄 **Demander à l'iPhone** | Un bouton (⌘R) réveille l'iPhone par Bluetooth pour avoir des données à jour. L'iPhone doit être déverrouillé. |
 
 ## Installer

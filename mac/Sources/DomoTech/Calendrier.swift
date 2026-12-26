@@ -122,7 +122,7 @@ struct Calendrier: View {
     }
 
     private var navigation: some View {
-        Navigation(titre: titre, dernier: false, bouge: { n in choisi = Jour.plus(choisi, n * (vue == "agenda" ? 30 : 1), ["mois": .month, "semaine": .weekOfYear, "annee": .year][vue] ?? .day) }, aujourdhui: { choisi = Jour.aujourdhui }, large: true)
+        Navigation(titre: titre, dernier: false, bouge: { n in choisi = Jour.plus(choisi, n * (vue == "agenda" ? 30 : 1), ["mois": .month, "semaine": .weekOfYear, "annee": .year][vue] ?? .day) }, aujourdhui: { choisi = Jour.aujourdhui })
     }
     private var choixVue: some View { Picker("Vue", selection: $vue) { ForEach(Self.vues, id: \.0) { Text($0.1).tag($0.0) } }.labelsHidden() }
 

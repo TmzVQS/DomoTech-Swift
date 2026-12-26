@@ -23,19 +23,26 @@ struct DomoTechApp: App {
 }
 
 final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private var icone: NSStatusItem?
+    private(set) static var icone: NSStatusItem?
 
     func applicationDidFinishLaunching(_ n: Notification) {
         #if DEBUG
         if let t = Essai.lit("THEME") { NSApp.appearance = NSAppearance(named: t == "sombre" ? .darkAqua : .aqua) }
         if let p = Essai.lit("PAGE").flatMap(Page.init) { Modele.ici.page = p }
         #endif
+        // macOS met une nouvelle icône tout à gauche des autres, parfois sous l'encoche : la première fois, près de l'horloge.
+        // Ensuite, sa place est celle choisie par la personne (⌘ + glisser).
+        let place = "NSStatusItem Preferred Position DomoTech"
+        if UserDefaults.standard.object(forKey: place) == nil { UserDefaults.standard.set(300, forKey: place) }
         let i = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        i.button?.image = NSImage(systemSymbolName: "heart.text.square.fill", accessibilityDescription: "DomoTech")
+        i.autosaveName = "DomoTech"
+        i.isVisible = true
+        i.button?.image = Self.maison
+        i.button?.toolTip = "DomoTech"
         let m = NSMenu()
         m.delegate = self
         i.menu = m
-        icone = i
+        Self.icone = i
         Task { @MainActor in
             await Modele.ici.demarre()
             // Lancée avec la session : elle reste dans la barre des menus
@@ -45,6 +52,30 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
             #endif
         }
     }
+
+    /// La maison au cœur de l'icône, d'une seule couleur : macOS l'adapte à la barre des menus.
+    private static let maison: NSImage = {
+        let i = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            let m = NSBezierPath()
+            m.move(to: NSPoint(x: 9, y: 16.2)); m.line(to: NSPoint(x: 16, y: 10.2)); m.line(to: NSPoint(x: 16, y: 2.6)); m.line(to: NSPoint(x: 2, y: 2.6)); m.line(to: NSPoint(x: 2, y: 10.2)); m.close()
+            m.lineJoinStyle = .round
+            m.lineWidth = 1.6
+            NSColor.black.set()
+            m.fill(); m.stroke()
+            let c = NSBezierPath()
+            c.move(to: NSPoint(x: 9, y: 4.2))
+            c.curve(to: NSPoint(x: 5.2, y: 8.6), controlPoint1: NSPoint(x: 7.2, y: 5.6), controlPoint2: NSPoint(x: 5.2, y: 7))
+            c.curve(to: NSPoint(x: 9, y: 9.6), controlPoint1: NSPoint(x: 5.2, y: 11), controlPoint2: NSPoint(x: 8.2, y: 11.4))
+            c.curve(to: NSPoint(x: 12.8, y: 8.6), controlPoint1: NSPoint(x: 9.8, y: 11.4), controlPoint2: NSPoint(x: 12.8, y: 11))
+            c.curve(to: NSPoint(x: 9, y: 4.2), controlPoint1: NSPoint(x: 12.8, y: 7), controlPoint2: NSPoint(x: 10.8, y: 5.6))
+            NSGraphicsContext.current?.compositingOperation = .destinationOut
+            c.fill()
+            return true
+        }
+        i.isTemplate = true
+        i.accessibilityDescription = "DomoTech"
+        return i
+    }()
 
     func applicationShouldTerminateAfterLastWindowClosed(_ a: NSApplication) -> Bool { false }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { MainActor.assumeIsolated { Fenetre.montre() }; return false }
@@ -313,10 +344,31 @@ enum Essai {
                 }
             }
         }
+        Task {
+            for _ in 0..<3 {
+                try? await Task.sleep(for: .seconds(1.2))
+                let i = Delegue.icone, f = i?.button?.window
+                print("icone visible", i?.isVisible as Any, "image", i?.button?.image as Any, "fenetre", f?.frame as Any, f?.isVisible as Any, f?.occlusionState.contains(.visible) as Any, f?.screen?.frame as Any)
+                fflush(stdout)
+            }
+        }
         print("ouverte en", Int(Date().timeIntervalSince1970 * 1000) - debut, "ms"); fflush(stdout)
         if lit("MAJ") != nil { Task { try? await Task.sleep(for: .seconds(5)); print("maj", await Modele.ici.fait("maj.installe") as Any, Modele.ici.message as Any); fflush(stdout) } }
-        // Mesures fenêtre fermée
-        if lit("FERME") != nil { Task { try? await Task.sleep(for: .seconds(5)); Fenetre.fenetre?.close() } }
+        // Croix rouge (« croix ») ou ⌘W (« w »), puis réouverture : l'appli doit rester là
+        if let c = lit("FERME") {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                if c == "w" {
+                    let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: Fenetre.fenetre?.windowNumber ?? 0, context: nil, characters: "w", charactersIgnoringModifiers: "w", isARepeat: false, keyCode: 13)!
+                    print("⌘W pris par le menu :", NSApp.mainMenu?.performKeyEquivalent(with: e) as Any)
+                } else { Fenetre.fenetre?.performClose(nil) }
+                try? await Task.sleep(for: .seconds(2))
+                print("fermée :", Fenetre.fenetre == nil, "icône :", Delegue.icone?.isVisible as Any, "moteur :", (try? await Moteur.appel("etat").version.t) as Any)
+                Fenetre.montre()
+                print("rouverte :", Fenetre.fenetre?.isVisible as Any); fflush(stdout)
+                if let t = Delegue.icone?.button?.image?.tiffRepresentation, let f = lit("CAPTURE") { try? t.write(to: URL(fileURLWithPath: f + ".tiff")) }
+            }
+        }
         guard let f = lit("CAPTURE") else { return }
         Task {
             if let s = lit("ATTENTE").flatMap(Double.init) { try? await Task.sleep(for: .seconds(s)) } else { try? await Task.sleep(for: .seconds(4)) }
