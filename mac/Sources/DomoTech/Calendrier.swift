@@ -96,7 +96,7 @@ struct Calendrier: View {
                 }
             }
         }
-        .background(Teinte.carte)
+        .background(Teinte.carte.opacity(0.62))
         .background { GeometryReader { g in Color.clear.onChange(of: g.size.width < 780, initial: true) { _, v in etroit = v } } }
         .searchable(text: $cherche, placement: .toolbar, prompt: "Rechercher")
         .toolbar {

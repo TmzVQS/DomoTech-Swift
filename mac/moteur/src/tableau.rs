@@ -99,7 +99,9 @@ pub fn courbe(v: &Vue, cles: &[String], periode: &str, jour: NaiveDate, auj: Nai
             }
         } else {
             for (a, b) in &tr {
-                let l = valeurs(s, *a, *b);
+                // La journée en cours n'est pas finie : elle ne tire pas vers le bas la moyenne de sa semaine ou de son mois
+                let mut l = valeurs(s, *a, if m.cumul && a < b && *b >= auj { auj - Days::new(1) } else { *b });
+                if l.is_empty() { l = valeurs(s, *a, *b); }
                 let Some(moy) = moyenne(&l) else { continue };
                 let (min, max) = match minmax {
                     Some((i, x)) => (valeurs(i, *a, *b).into_iter().reduce(f64::min), valeurs(x, *a, *b).into_iter().reduce(f64::max)),
@@ -108,13 +110,18 @@ pub fn courbe(v: &Vue, cles: &[String], periode: &str, jour: NaiveDate, auj: Nai
                 points.push(json!({ "date": a, "v": m.affiche(moy), "min": min.map(|x| m.affiche(x)), "max": max.map(|x| m.affiche(x)), "texte": texte(m, moy) }));
             }
         }
-        let l = valeurs(s, du, au.min(auj));
-        let (now, avant) = (moyenne(&l), moyenne(&valeurs(s, pdu, pau)));
+        let tout = valeurs(s, du, au.min(auj));
+        let en_cours = m.cumul && au >= auj;
+        let finis = if en_cours && du < auj { valeurs(s, du, auj - Days::new(1)) } else { vec![] };
+        // Rien que la journée en cours : la valeur s'affiche, mais ne se compare pas à une journée entière
+        let seule = en_cours && finis.is_empty();
+        let l = if finis.is_empty() { tout.clone() } else { finis };
+        let (now, avant) = (moyenne(&l), if seule { None } else { moyenne(&valeurs(s, pdu, pau)) });
         Some(json!({
             "cle": m.cle, "nom": m.nom, "court": m.court, "unite": m.unite, "cumul": m.cumul, "decimales": m.decimales, "sens": m.sens, "points": points,
-            "moyenne": now.map(|x| texte(m, x)), "moyenneValeur": now.map(|x| m.affiche(x)), "total": m.cumul.then(|| texte(m, l.iter().sum())),
+            "moyenne": now.map(|x| texte(m, x)), "moyenneValeur": now.map(|x| m.affiche(x)), "total": m.cumul.then(|| texte(m, tout.iter().sum())),
             "min": l.iter().copied().reduce(f64::min).map(|x| texte(m, x)), "max": l.iter().copied().reduce(f64::max).map(|x| texte(m, x)),
-            "evolution": now.zip(avant).filter(|x| x.1.abs() > 1e-9).map(|(a, b)| a / b - 1.0), "jours": l.len(),
+            "evolution": now.zip(avant).filter(|x| x.1.abs() > 1e-9).map(|(a, b)| a / b - 1.0), "jours": l.len(), "sansAujourdhui": en_cours && !seule && tout.len() > l.len(),
         }))
     }).collect();
     let titre = match periode {
@@ -239,6 +246,19 @@ mod tests {
         assert_eq!(signes(&v, auj)[0]["etat"], 1);
         let (v, auj) = vue("hr_resting", |i| Some(54.0 + (i % 3) as f64));
         assert_eq!(signes(&v, auj)[0]["etat"], 0);
+    }
+
+    /// Une journée pas finie ne se compare pas à une journée entière, et ne baisse pas la moyenne de la semaine.
+    #[test]
+    fn journee_en_cours() {
+        let auj: NaiveDate = "2026-12-30".parse().unwrap(); // mercredi
+        let mut v = Vue::default();
+        for i in 1..15 { v.jours.entry("steps".into()).or_default().insert(auj - Days::new(i), 8000.0); }
+        v.jours.get_mut("steps").unwrap().insert(auj, 1000.0);
+        let c = |p: &str| courbe(&v, &["steps".into()], p, auj, auj)["series"][0].clone();
+        assert!(c("jour")["evolution"].is_null());
+        let s = c("semaine");
+        assert_eq!((s["evolution"].as_f64(), s["moyenneValeur"].as_f64(), s["total"].as_str()), (Some(0.0), Some(8000.0), Some("17\u{202f}000")), "{s}");
     }
 
     #[test]

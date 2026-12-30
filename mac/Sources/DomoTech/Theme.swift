@@ -234,6 +234,21 @@ struct Grille<C: View>: View {
     var body: some View { LazyVGrid(columns: [GridItem(.adaptive(minimum: mini), spacing: 14, alignment: .top)], spacing: 14) { contenu } }
 }
 
+/// Grille qui évite une carte seule sur sa ligne : 4 cartes se rangent par 4 ou par 2, jamais 3 et 1.
+struct GrilleEgale<C: View>: View {
+    let n: Int
+    @ViewBuilder var contenu: C
+    @State private var large: CGFloat = 900
+    private var colonnes: Int {
+        let max = Swift.max(1, min(n, Int((large + 14) / 234))), confort = Swift.max(1, min(n, Int((large + 14) / 294)))
+        return (1...max).last { n % $0 == 0 && $0 >= min(2, confort) } ?? confort
+    }
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: colonnes), spacing: 14) { contenu }
+            .background { GeometryReader { g in Color.clear.onChange(of: g.size.width, initial: true) { _, v in large = v } } }
+    }
+}
+
 struct TitreGroupe: View {
     let t: String
     init(_ t: String) { self.t = t }

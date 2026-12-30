@@ -155,7 +155,7 @@ struct CarteExpliquee: View {
         let p = x.info.t.components(separatedBy: ". ").prefix(2).joined(separator: ". "), dit = p.isEmpty || p.hasSuffix(".") ? p : p + "."
 
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Text(x.nom.t).font(.headline).foregroundStyle(f.couleur).lineLimit(1); Spacer(minLength: 6); Text(x.jour.dt.map(Jour.court) ?? "").font(.caption).foregroundStyle(.secondary); Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary) }
+            HStack { ViewThatFits(in: .horizontal) { Text(x.nom.t).lineLimit(1); Text(x.court.t).lineLimit(1) }.font(.headline).foregroundStyle(f.couleur); Spacer(minLength: 6); Text(x.jour.dt.map(Jour.court) ?? "").font(.caption).foregroundStyle(.secondary); Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary) }
             HStack(alignment: .bottom, spacing: 16) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(x.texte.t).font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit().lineLimit(1)
@@ -511,7 +511,7 @@ struct PageFamille: View {
     }
     @ViewBuilder private func groupe(_ t: String?, _ l: [J]) -> some View {
         if let t { TitreGroupe(t) }
-        if !l.isEmpty { Grille(mini: 300) { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Sante.Lieu.mesure(x.cle.t)) { CarteExpliquee(x: x) }.buttonStyle(.carte) } } }
+        if !l.isEmpty { GrilleEgale(n: l.count) { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Sante.Lieu.mesure(x.cle.t)) { CarteExpliquee(x: x) }.buttonStyle(.carte) } } }
     }
 }
 
@@ -563,6 +563,7 @@ struct PageMesure: View {
                         LignePaire(nom: "Plus haut", valeur: x.max.t)
                         LignePaire(nom: "Plus bas", valeur: x.min.t)
                         LignePaire(nom: "Jours mesurés", valeur: "\(x.jours.i)")
+                        if x.sansAujourdhui.b { Text("Aujourd'hui n'est pas fini : il compte dans le total, pas dans la moyenne.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                     }
                 }
                 Carte(titre: "Résumé de Santé") {

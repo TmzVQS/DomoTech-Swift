@@ -49,6 +49,10 @@ impl Total {
 pub fn bilan(v: &Vue, p: Period, jour_vu: NaiveDate, sport: Option<&str>) -> Value {
     let (du, au) = p.range(jour_vu);
     let (pdu, pau) = p.range(p.shift(jour_vu, -1));
+    // Période en cours : comparée au même nombre de jours de la précédente, pas à la précédente entière
+    let auj = crate::tableau::aujourdhui();
+    let en_cours = du <= auj && au > auj;
+    let pau = if en_cours { pau.min(pdu + (auj - du)) } else { pau };
     let garde = |s: &&Seance| sport.is_none_or(|x| x == s.sport);
     let (mut t, mut avant) = (Total::default(), Total::default());
     let mut par_sport: BTreeMap<&str, Total> = BTreeMap::new();
@@ -81,7 +85,7 @@ pub fn bilan(v: &Vue, p: Period, jour_vu: NaiveDate, sport: Option<&str>) -> Val
     }
     connus.sort_by_key(|c| std::cmp::Reverse(c.1));
     json!({
-        "du": du, "au": au, "titre": p.title(du, au), "precedent": p.previous_label(), "total": t.json(), "avant": avant.json(), "barres": b, "seances": liste,
+        "du": du, "au": au, "titre": p.title(du, au), "precedent": if en_cours { format!("{}, au même moment", p.previous_label()) } else { p.previous_label().to_string() }, "total": t.json(), "avant": avant.json(), "barres": b, "seances": liste,
         "sports": sports.iter().map(|(k, t)| json!({ "sport": k, "nom": nom_sport(k), "total": t.json() })).collect::<Vec<_>>(),
         "connus": connus.iter().map(|(k, n)| json!({ "sport": k, "nom": nom_sport(k), "nombre": n })).collect::<Vec<_>>(),
     })

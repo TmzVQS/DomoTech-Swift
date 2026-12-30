@@ -597,6 +597,8 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   fois par source, puis une seule source par nuit. Repas : même aliment dans deux applis (calories et protéines égales, moins de
   90 min) compté une fois, total du jour corrigé. Charge : pouls maximal d'au moins 180 tant qu'il y a moins de 10 séances (trop bas,
   il gonflait l'effort). « Séances comptées ces 7 jours » montre tout ce qui entre dans le calcul.
+- **Comparaisons (2.4.1)** : une période en cours se compare au même nombre de jours de la précédente (`Period::previous_range`, commun
+  avec DomoTech ; sport et musique). Pour les cumuls par jour, la journée en cours ne compte ni dans la moyenne ni dans l'évolution.
 - **Mots simples (2.4.0)** : aucun sigle dans les noms (« Variabilité du cœur », pas « VFC SDNN ») ; le nom médical est dans
   l'explication (`info` de `mesures.rs`). La charge se dit en nombre de fois l'habitude (« × 1,9 »), pas en pourcentage.
 - **Apparence (2.4.0)** : `FondPage` (lumière de la couleur de la page, sous une barre d'outils transparente), `fondCarte`, `StyleCarte`,

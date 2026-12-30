@@ -12,7 +12,7 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 <img src="docs/captures/sport.png" width="49%" alt="Sport">
 <img src="docs/captures/repas.png" width="49%" alt="Repas">
 <img src="docs/captures/calendrier.png" width="49%" alt="Calendrier">
-<img src="docs/captures/sang.png" width="49%" alt="Prises de sang">
+<img src="docs/captures/categorie.png" width="49%" alt="Une catégorie : le cœur">
 <img src="docs/captures/assistant.png" width="49%" alt="Assistant">
 </p>
 
