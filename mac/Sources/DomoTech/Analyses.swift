@@ -232,7 +232,7 @@ struct CarteSemaine: View {
         Carte(titre: h.nom.t, symbole: f.symbole, couleur: f.couleur, note: "moyenne sur 12 semaines") {
             Chart(Array(v.enumerated()), id: \.offset) { i, x in
                 BarMark(x: .value("Jour", Self.jours[i]), y: .value(h.nom.t, x), width: .ratio(0.62)).foregroundStyle(x == haut ? f.couleur : f.couleur.opacity(0.45)).cornerRadius(4)
-                    .annotation(position: .top, spacing: 2) { if vu == Self.jours[i] { Text(h.textes[i]).font(.caption2.weight(.semibold)).fixedSize() } }
+                    .annotation(position: .top, spacing: 2) { if vu == Self.jours[i] { Text(h["textes"][i].t).font(.caption2.weight(.semibold)).fixedSize() } }
             }
             .chartXScale(domain: Self.jours).chartYScale(domain: 0...(haut * 1.15)).chartYAxis(.hidden).chartXSelection(value: $vu).frame(height: 120)
             .chartOverlay { p in GeometryReader { g in Rectangle().fill(.clear).contentShape(Rectangle()).onContinuousHover { e in if case .active(let o) = e, let q = p.plotFrame { vu = p.value(atX: o.x - g[q].origin.x) } else { vu = nil } } } }
