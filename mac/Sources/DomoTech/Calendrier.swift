@@ -42,19 +42,21 @@ struct Calendrier: View {
                 if let c = Essai.lit("CHERCHE") { cherche = c }
             }
             #endif
-            etat = (try? await Moteur.appel("cal.etat")) ?? J()
+            guard let x = await Moteur.page("cal.etat") else { return }
+            etat = x
             await relit()
             #if DEBUG
             if Essai.lit("FORM") != nil, formulaire == nil { await ouvre("cal.nouveau", ["jour": Jour.texte(choisi)]) }
             if Essai.lit("DETAIL") != nil, detail == nil { detail = jours.values.flatMap { $0 }.first { !$0.lieu.t.isEmpty }.map { Choix(o: $0) } }
             #endif
         }
+        .suitLeJour($choisi)
         .onChange(of: m.jourVoulu, initial: true) { _, d in if let d { choisi = d; m.jourVoulu = nil } }
         .task(id: "\(vue) \(Jour.texte(choisi))") { if etat.etat.t == "pret" { await relit() } }
         .task(id: "\(cherche) \(version)") {
             guard cherche.count > 1 else { trouves = []; return }
             try? await Task.sleep(for: .milliseconds(200))
-            if !Task.isCancelled { trouves = (try? await Moteur.appel("cal.cherche", ["texte": cherche]).l) ?? [] }
+            if !Task.isCancelled, let x = await Moteur.page("cal.cherche", ["texte": cherche]) { trouves = x.l }
         }
         .task(id: "\(phrase) \(habitude) \(Jour.texte(choisi)) \(version)") {
             try? await Task.sleep(for: .milliseconds(60))

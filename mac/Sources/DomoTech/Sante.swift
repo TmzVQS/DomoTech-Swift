@@ -38,7 +38,7 @@ struct Sante: View {
             #endif
             guard let x = try? await Moteur.appel("sante.mesures") else { r = J([String: Any]()); return }
             r = x
-            suite = (try? await Moteur.appel("sante.tendances")) ?? J()
+            if let x = await Moteur.page("sante.tendances") { suite = x }
         }
         .onChange(of: m.mesureVoulue, initial: true) { _, c in if let c { chemin = [.mesure(c)]; m.mesureVoulue = nil } }
     }
@@ -331,7 +331,7 @@ struct PageNuit: View {
 
     var body: some View {
         Defile {
-            Navigation(titre: titre, dernier: (jour ?? Jour.aujourdhui) >= Jour.aujourdhui, bouge: { d in jour = Jour.plus(jour ?? Jour.aujourdhui, d) }, aujourdhui: { jour = Jour.aujourdhui })
+            Navigation(titre: titre, dernier: montre >= Jour.aujourdhui, bouge: { d in jour = Jour.plus(montre, d) }, aujourdhui: { jour = Jour.aujourdhui })
             let b = BoutNuit.lit(n)
             if b.isEmpty { Carte { Text("Pas de phases de sommeil pour cette nuit.").foregroundStyle(.secondary) } }
             else {
@@ -358,12 +358,14 @@ struct PageNuit: View {
         .task(id: "\(jour.map(Jour.texte) ?? "") \(Modele.ici.vSante)") {
             var a: [String: Any] = [:]
             if let jour { a["date"] = Jour.texte(jour) }
-            n = (try? await Moteur.appel("sante.nuit", a)) ?? J()
-            if jour == nil { jour = n.jour.dt }
-            mois = (try? await Moteur.appel("sante.courbe", ["cles": ["sleep_deep", "sleep_rem", "sleep_light", "sleep_awake"], "periode": "mois", "date": Jour.texte(jour ?? Jour.aujourdhui)])) ?? J()
+            guard let x = await Moteur.page("sante.nuit", a) else { return }
+            n = x
+            if let x = await Moteur.page("sante.courbe", ["cles": ["sleep_deep", "sleep_rem", "sleep_light", "sleep_awake"], "periode": "mois", "date": Jour.texte(montre)]) { mois = x }
         }
     }
-    private var titre: String { jour.map { "Nuit du \(Jour.ecrit(Jour.plus($0, -1), "EEEE d")) au \(Jour.ecrit($0, "EEEE d MMMM"))" } ?? "Dernière nuit" }
+    /// La nuit montrée : celle choisie, sinon la dernière connue.
+    private var montre: Date { jour ?? n.jour.dt ?? Jour.aujourdhui }
+    private var titre: String { (jour ?? n.jour.dt).map { "Nuit du \(Jour.ecrit(Jour.plus($0, -1), "EEEE d")) au \(Jour.ecrit($0, "EEEE d MMMM"))" } ?? "Dernière nuit" }
 }
 
 struct BarresSommeil: View {
@@ -585,10 +587,11 @@ struct PageMesure: View {
             #endif
             if let x = try? await Moteur.appel("sante.courbe", ["cles": cles, "periode": vue, "date": Jour.texte(jour)]), !Task.isCancelled {
                 // Une seule valeur par jour : la journée n'aurait qu'un point, la semaine dit quelque chose
-                if vue == "jour", let l = x.series.l.first?.points.l, l.count == 1, l[0].heure.nul { parJour = true; return }
+                if vue == "jour", jour > Jour.plus(Jour.aujourdhui, -7), let l = x.series.l.first?.points.l, l.count == 1, l[0].heure.nul { parJour = true; return }
                 r = x
             }
         }
+        .suitLeJour($jour)
     }
 }
 

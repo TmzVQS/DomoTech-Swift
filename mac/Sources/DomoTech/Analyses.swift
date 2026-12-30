@@ -13,7 +13,7 @@ struct Analyses: View {
             else { page }
         }
         .navigationTitle("Analyses")
-        .task(id: "\(m.vSante) \(m.etat.sources.nutrifood.date.n)") { r = (try? await Moteur.appel("analyse")) ?? J([String: Any]()) }
+        .task(id: "\(m.vSante) \(m.etat.sources.nutrifood.date.n)") { if let x = await Moteur.page("analyse") { r = x.nul ? J([String: Any]()) : x } }
     }
 
     private var page: some View {

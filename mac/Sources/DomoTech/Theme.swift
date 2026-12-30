@@ -237,10 +237,11 @@ struct Grille<C: View>: View {
 /// Grille qui évite une carte seule sur sa ligne : 4 cartes se rangent par 4 ou par 2, jamais 3 et 1.
 struct GrilleEgale<C: View>: View {
     let n: Int
+    var mini: CGFloat = 220
     @ViewBuilder var contenu: C
     @State private var large: CGFloat = 900
     private var colonnes: Int {
-        let max = Swift.max(1, min(n, Int((large + 14) / 234))), confort = Swift.max(1, min(n, Int((large + 14) / 294)))
+        let max = Swift.max(1, min(n, Int((large + 14) / (mini + 14)))), confort = Swift.max(1, min(n, Int((large + 14) / (mini + 74))))
         return (1...max).last { n % $0 == 0 && $0 >= min(2, confort) } ?? confort
     }
     var body: some View {
@@ -295,6 +296,11 @@ struct Navigation: View {
             Button { bouge(1) } label: { Image(systemName: "chevron.right") }.buttonBorderShape(.circle).disabled(dernier).help("Après").accessibilityLabel("Période d'après")
         }.controlSize(.large).boutonVerre()
     }
+}
+
+extension View {
+    /// Une page restée ouverte sur « aujourd'hui » passe au jour suivant à minuit ; celle ouverte sur un autre jour n'y bouge pas.
+    func suitLeJour(_ jour: Binding<Date>) -> some View { onChange(of: Modele.ici.jour) { avant, neuf in if jour.wrappedValue == avant { jour.wrappedValue = neuf } } }
 }
 
 /// Date de la barre survolée dans un graphique de temps.

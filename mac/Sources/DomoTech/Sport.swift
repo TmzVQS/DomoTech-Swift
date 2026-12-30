@@ -56,12 +56,13 @@ struct Sport: View {
             #endif
             var a: [String: Any] = ["periode": periode, "date": Jour.texte(jour)]
             if !sport.isEmpty { a["sport"] = sport }
-            if let x = try? await Moteur.appel("sport.bilan", a) { if !Task.isCancelled { r = x } } else { r = J([String: Any]()) }
+            if let x = try? await Moteur.appel("sport.bilan", a) { if !Task.isCancelled { r = x } } else if !Task.isCancelled { r = J([String: Any]()) }
             #if DEBUG
             if Essai.lit("SEANCE") != nil, chemin.isEmpty, let s = r.seances.l.first(where: { $0.trace.b }) ?? r.seances.l.first { chemin = [s.id.t] }
             #endif
         }
-        .task(id: m.vSante) { records = (try? await Moteur.appel("sport.records")) ?? J() }
+        .task(id: m.vSante) { if let x = await Moteur.page("sport.records") { records = x } }
+        .suitLeJour($jour)
         .onChange(of: m.seanceVoulue, initial: true) { _, s in if let s { chemin = [s]; m.seanceVoulue = nil } }
     }
 

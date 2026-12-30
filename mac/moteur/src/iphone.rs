@@ -232,7 +232,7 @@ async fn jumelage_etat(State(c): State<Ctx>, Path(id): Path<String>) -> Response
 }
 
 pub fn cle_reliee(c: &Ctx) -> Option<Vec<u8>> {
-    let g = c.coffre.read().unwrap();
+    let g = c.coffre.read().unwrap_or_else(|e| e.into_inner());
     g.as_ref().ok()?.donnees.lien.as_ref().and_then(|l| B64.decode(&l.cle).ok()).filter(|k| k.len() == 32)
 }
 
@@ -275,7 +275,7 @@ async fn message(State(c): State<Ctx>, req: Request) -> Response {
 
 /// Séances qui ont déjà leur tracé : l'iPhone ne les renvoie pas.
 fn etat(c: &Ctx) -> Value {
-    let g = c.coffre.read().unwrap();
+    let g = c.coffre.read().unwrap_or_else(|e| e.into_inner());
     let l: Vec<&String> = g.as_ref().map(|x| x.donnees.iphone.seances.values().filter(|s| s.trace.is_some()).map(|s| &s.id).collect()).unwrap_or_default();
     json!({ "avecTrace": l, "vide": g.as_ref().map(|x| x.donnees.iphone.jours.is_empty()).unwrap_or(true) })
 }
@@ -310,7 +310,7 @@ fn recoit(c: &Ctx, clair: &[u8], e: &Entete) -> Result<String> {
     drop(zip);
     let xml = fichiers.iter().find(|f| f.0.ends_with("export.xml")).ok_or_else(|| anyhow!("export.xml absent"))?.1;
     let lu = crate::export::lit_xml(xml)?;
-    let mut g = c.coffre.write().unwrap();
+    let mut g = c.coffre.write().unwrap_or_else(|e| e.into_inner());
     let coffre = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
     let avant = coffre.donnees.clone();
     let pl = |n: usize| if n > 1 { "s" } else { "" };
@@ -493,7 +493,7 @@ mod tests {
         // Envoi vide (accès à Santé coupé) : rien n'est effacé
         let (r, tx) = requete("/v2/envoi", &cle, 15, "complet", "", &paquet("<HealthData></HealthData>"));
         assert_eq!(lit(envoie(&c, r).await.1, &tx)["ok"], false);
-        assert_eq!(c.coffre.read().unwrap().as_ref().unwrap().vue().jours["steps"].len(), 1);
+        assert_eq!(c.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().unwrap().vue().jours["steps"].len(), 1);
     }
 
     #[tokio::test]

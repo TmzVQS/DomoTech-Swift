@@ -57,6 +57,12 @@ enum Moteur {
         }
     }
 
+    /// Pour une page : vide en cas d'erreur, et `nil` si elle a déjà demandé autre chose (une réponse en retard ne s'affiche pas).
+    static func page(_ m: String, _ a: [String: Any] = [:]) async -> J? {
+        let r = (try? await appel(m, a)) ?? J()
+        return Task.isCancelled ? nil : r
+    }
+
     /// Hors du fil de la fenêtre : certaines réponses demandent de déchiffrer ou d'interroger le réseau.
     static func appel(_ m: String, _ a: [String: Any] = [:]) async throws -> J {
         var a = a
@@ -147,9 +153,11 @@ final class Modele {
     /// Message plein écran (moteur non démarré, ancienne appli ouverte).
     var bloque: String?
     var message: String?
-    /// Change quand la santé, ou les sauvegardes, ont changé : les pages se relisent.
+    /// Change quand la santé, ou les sauvegardes et le calendrier, ont changé : les pages se relisent.
     var vSante = 0
     var vEtat = 0
+    /// Le jour en cours : à minuit, au réveil du Mac ou en changeant de pays, tout ce qui dit « aujourd'hui » se relit.
+    private(set) var jour = Jour.aujourdhui
     var avanceMaj: Double?
     /// Ouvert depuis une autre page.
     var mesureVoulue: String?
@@ -158,7 +166,21 @@ final class Modele {
 
     private var lecture: Task<Void, Never>?
 
+    private func verifieLeJour() {
+        guard jour != Jour.aujourdhui else { return }
+        jour = Jour.aujourdhui
+        vSante += 1; vEtat += 1
+        relit()
+    }
+
+    private var suitLeJour = false
     func demarre() async {
+        if !suitLeJour {
+            suitLeJour = true
+            for (c, n) in [(NotificationCenter.default, Notification.Name.NSCalendarDayChanged), (.default, .NSSystemTimeZoneDidChange), (NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification)] {
+                c.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Modele.ici.verifieLeJour() } }
+            }
+        }
         do {
             let r = try await Moteur.demarre()
             if r.deja.b {
@@ -195,7 +217,10 @@ final class Modele {
             // Fenêtre fermée : rien à redessiner, sauf l'icône de la barre des menus
             if let e = try? await Moteur.appel("etat") {
                 let avant = etat.sources.calendrimoi.date.d
-                etat = e; vEtat += 1
+                // Une ligne de journal ou un téléphone qui passe ne change ni les repas, ni la musique, ni le calendrier
+                let change = !(etat.sources.objet as NSDictionary).isEqual(to: e.sources.objet)
+                etat = e
+                if change { vEtat += 1 }
                 await Reveil.ici.suit(e)
                 // Le téléphone Android a envoyé des rendez-vous : l'iPhone vient les chercher
                 if avant != e.sources.calendrimoi.date.d { Reveil.ici.dit(.agenda) }
@@ -210,6 +235,7 @@ final class Modele {
             let r = try await Moteur.appel(m, a)
             if let dit { message = dit }
             if ["cal.enregistre", "cal.supprime"].contains(m) { Reveil.ici.dit(.agenda) }
+            if m.hasPrefix("cal.") || ["importe", "sante.historique", "dossier.deplace"].contains(m) { vEtat += 1 }
             relit()
             return r
         } catch { message = error.localizedDescription; return nil }

@@ -46,6 +46,7 @@ struct RepasSante: View {
                 #endif
                 if let x = try? await Moteur.appel("repas.sante", ["periode": periode, "date": Jour.texte(jour)]), !Task.isCancelled { r = x }
             }
+            .suitLeJour($jour)
     }
 
     private var page: some View {
@@ -57,7 +58,7 @@ struct RepasSante: View {
                 Carte { Label("Aucun repas noté sur cette période.", systemImage: "fork.knife").foregroundStyle(.secondary) }
             } else {
                 if periode != "day" { Text("Moyenne par jour, sur \(r.jours.i) jour\(r.jours.i > 1 ? "s" : "") noté\(r.jours.i > 1 ? "s" : "")").foregroundStyle(.secondary) }
-                Grille(mini: 148) {
+                GrilleEgale(n: 4 + (x.fibres.n > 0 ? 1 : 0) + (x.sucres.n > 0 ? 1 : 0), mini: 148) {
                     kpi("Énergie", x.kcal.n, a.kcal.d, "kcal", 0)
                     kpi("Protéines", x.proteines.n, a.proteines.d, "g", 1, r.proteinesKg.d.map { "\(nombre($0, 1)) g par kg de poids" })
                     kpi("Glucides", x.glucides.n, a.glucides.d, "g", 0)

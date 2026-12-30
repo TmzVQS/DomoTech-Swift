@@ -64,16 +64,16 @@ struct Accueil: View {
         }
         .navigationTitle("Résumé")
         .task(id: m.vSante) {
-            sante = (try? await Moteur.appel("sante.mesures")) ?? J()
-            analyse = (try? await Moteur.appel("analyse")) ?? J()
-            repasSante = (try? await Moteur.appel("repas.sante", ["periode": "week"])) ?? J()
-            sang = (try? await Moteur.appel("sang")) ?? J()
-            sport = (try? await Moteur.appel("sport.bilan", ["periode": "month"])) ?? J()
+            async let a = Moteur.page("sante.mesures"), b = Moteur.page("analyse"), c = Moteur.page("repas.sante", ["periode": "week"]), d = Moteur.page("sang"), e = Moteur.page("sport.bilan", ["periode": "month"])
+            guard let a = await a, let b = await b, let c = await c, let d = await d, let e = await e else { return }
+            (sante, analyse, repasSante, sang, sport) = (a, b, c, d, e)
         }
         .task(id: m.vEtat) {
-            rdv = (try? await Moteur.appel("cal.prochains", ["n": 4])) ?? J()
-            repas = (try? await Moteur.appel("rapport", ["source": "nutrifood", "periode": "week"])) ?? J()
-            musique = (try? await Moteur.appel("rapport", ["source": "melodyx", "periode": "week"])) ?? J()
+            async let a = Moteur.page("cal.prochains", ["n": 4]), b = Moteur.page("rapport", ["source": "nutrifood", "periode": "week"]), c = Moteur.page("rapport", ["source": "melodyx", "periode": "week"])
+            guard let a = await a, let b = await b, let c = await c else { return }
+            (rdv, repas, musique) = (a, b, c)
+            // « dans 20 minutes » vieillit tout seul ; la page fermée, la boucle s'arrête
+            while (try? await Task.sleep(for: .seconds(300))) != nil { if let x = await Moteur.page("cal.prochains", ["n": 4]) { rdv = x } }
         }
     }
 

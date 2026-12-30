@@ -115,7 +115,8 @@ fn demarre(rappel: Rappel) -> Result<Value> {
                 *r.lock().unwrap() = t == "debut";
                 if let Some(m) = t.strip_prefix("recu:") { *x.lock().unwrap() = None; s.log(format!("iPhone : {m}")); }
                 if let Some(m) = t.strip_prefix("erreur:") { *x.lock().unwrap() = Some(m.to_string()); s.log(format!("iPhone : envoi refusé ({m})")); }
-                e(json!({ "e": if t == "jumelage" { "jumelage" } else { "sante" } }));
+                // Seule une réception finie change les mesures : relire toutes les pages au début, ou après un refus, ne servirait à rien
+                e(json!({ "e": if t == "jumelage" { "jumelage" } else if t.starts_with("recu:") { "sante" } else { "change" } }));
             })
         },
     };
@@ -169,16 +170,16 @@ fn cherche_maj(m: &Moteur) -> Result<Value> {
 /// Historique des sauvegardes Moni-vie et Moni-sport, quand leur mot de passe est retenu et qu'une nouvelle est arrivée.
 fn reprend_historique(force: bool) -> Vec<String> {
     let m = MOTEUR.get().unwrap();
-    let mut dit = vec![];
+    let (mut dit, mut repris) = (vec![], false);
     for src in [Source::MoniVie, Source::MoniSport] {
         let Some(p) = m.store.latest(src) else { continue };
         let nom = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let deja = m.iphone.coffre.read().unwrap().as_ref().map(|c| c.donnees.repris.get(src.id()) == Some(&nom)).unwrap_or(true);
+        let deja = m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.donnees.repris.get(src.id()) == Some(&nom)).unwrap_or(true);
         if deja && !force { continue; }
         let r = (|| -> Result<String> {
             let mdp = datasets::password(src).context("mot de passe non retenu")?;
             let zip = entrepot::stats::monivie::decrypt(&std::fs::read(&p)?, &mdp).map_err(|e| anyhow!("{e}"))?;
-            let mut g = m.iphone.coffre.write().unwrap();
+            let mut g = m.iphone.coffre.write().unwrap_or_else(|e| e.into_inner());
             let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
             let (j, s) = c.reprend(&zip)?;
             c.donnees.repris.insert(src.id().into(), nom);
@@ -186,11 +187,11 @@ fn reprend_historique(force: bool) -> Vec<String> {
             Ok(format!("{} : {j} jours de mesures et {s} séances repris", src.label()))
         })();
         match r {
-            Ok(t) => { m.shared.log(t.clone()); dit.push(t); }
+            Ok(t) => { m.shared.log(t.clone()); dit.push(t); repris = true; }
             Err(e) => dit.push(format!("{} : {e}", src.label())),
         }
     }
-    (m.evenement)(json!({ "e": "sante" }));
+    if repris { (m.evenement)(json!({ "e": "sante" })); }
     dit
 }
 
@@ -208,15 +209,17 @@ fn appel(texte: &str) -> Result<Value> {
         if c == "prochains" { return Ok(cal::prochains(&m.agenda, &m.store, a["n"].as_u64().unwrap_or(4) as usize)); }
         return m.agenda.appel(c, &a, &m.store);
     }
-    let vue = || m.iphone.coffre.read().unwrap().as_ref().map(|c| c.vue()).map_err(|e| anyhow!(e.clone()));
+    let vue = || m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.vue()).map_err(|e| anyhow!(e.clone()));
     // Prises de sang : copie, et changement enregistré aussitôt
-    let prises = || m.iphone.coffre.read().unwrap().as_ref().map(|c| c.donnees.prises.clone()).map_err(|e| anyhow!(e.clone()));
+    let prises = || m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| c.donnees.prises.clone()).map_err(|e| anyhow!(e.clone()));
     let change = |f: &dyn Fn(&mut sante::Donnees) -> Result<Value>| -> Result<Value> {
-        let mut g = m.iphone.coffre.write().unwrap();
+        let mut g = m.iphone.coffre.write().unwrap_or_else(|e| e.into_inner());
         let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
-        let r = f(&mut c.donnees)?;
-        c.garde()?;
-        Ok(r)
+        // Rien n'est changé en mémoire si l'enregistrement échoue
+        let avant = c.donnees.clone();
+        let r = f(&mut c.donnees).and_then(|r| { c.garde()?; Ok(r) });
+        if r.is_err() { c.donnees = avant; }
+        r
     };
     let periode = |d: Period| a["periode"].as_str().and_then(Period::from_id).unwrap_or(d);
     Ok(match methode {
@@ -233,7 +236,7 @@ fn appel(texte: &str) -> Result<Value> {
             }
         }
         // ---------- Santé ----------
-        "sante.mesures" => json!({ "mesures": tableau::mesures(&*vue()?, auj), "anneaux": tableau::anneaux(&*vue()?, jour("date").unwrap_or(auj)), "nuit": tableau::nuit(&*vue()?, None) }),
+        "sante.mesures" => json!({ "mesures": tableau::mesures(&*vue()?, auj), "anneaux": tableau::anneaux(&*vue()?, jour("date").unwrap_or(auj)), "nuit": tableau::nuit_recente(&*vue()?, auj) }),
         "sante.courbe" => {
             let c: Vec<String> = a["cles"].as_array().map(|l| l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
             tableau::courbe(&*vue()?, &c, a["periode"].as_str().unwrap_or("semaine"), jour("date").unwrap_or(auj).min(auj), auj)
@@ -254,14 +257,14 @@ fn appel(texte: &str) -> Result<Value> {
             // Toutes les séries sont relues : gardé tant que rien n'a changé
             let nutri = match datasets::latest(&m.store, Source::NutriFood) { Ok((datasets::Loaded::NutriFood(d), f)) => Some((d, f)), _ => None };
             let cle = format!("{auj} {} {:p}", nutri.as_ref().map(|n| n.1.as_str()).unwrap_or(""), std::sync::Arc::as_ptr(&v));
-            let mut g = ANALYSE.lock().unwrap();
+            let mut g = ANALYSE.lock().unwrap_or_else(|e| e.into_inner());
             if g.as_ref().is_none_or(|x| x.0 != cle) { *g = Some((cle, analyse::bilan(&v, nutri.as_ref().map(|n| &*n.0), auj), v.clone())); }
             g.as_ref().unwrap().1.clone()
         }
         "repas.sante" => repas::bilan(&*vue()?, periode(Period::Week), jour("date").unwrap_or(auj).min(auj), auj),
         "sante.efface" => {
             // Efface tout ce que ce Mac garde de la santé (l'iPhone et les sauvegardes ne sont pas touchés)
-            let mut g = m.iphone.coffre.write().unwrap();
+            let mut g = m.iphone.coffre.write().unwrap_or_else(|e| e.into_inner());
             let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
             let repris = std::mem::take(&mut c.donnees.repris);
             // Les documents restent dans leur dossier : sans cela ils seraient relus aussitôt
@@ -270,13 +273,15 @@ fn appel(texte: &str) -> Result<Value> {
             c.donnees = sante::Donnees { lien: c.donnees.lien.take(), repris, sang_ignores, ..Default::default() };
             c.garde()?;
             c.nettoie_traces();
+            // Jamais écrire au journal en tenant le coffre : l'état prend les deux verrous dans l'autre sens
+            drop(g);
             m.shared.log("Santé effacée de ce Mac");
             Value::Null
         }
         // ---------- Prises de sang ----------
         "sang" => sang::page(&prises()?, jour("date"), jour("avec")),
         "sang.dossier" => { let d = m.store.root().join("Prises de sang"); std::fs::create_dir_all(&d)?; json!(d) }
-        "sang.connus" => m.iphone.coffre.read().unwrap().as_ref().map(|c| json!(sang::connus(&c.donnees).collect::<Vec<_>>())).map_err(|e| anyhow!(e.clone()))?,
+        "sang.connus" => m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().map(|c| json!(sang::connus(&c.donnees).collect::<Vec<_>>())).map_err(|e| anyhow!(e.clone()))?,
         "sang.lit" => {
             let (id, f) = (a["id"].as_str().context("id")?, a["fichier"].as_str().unwrap_or(""));
             let pages: Vec<Vec<sang::lecture::Morceau>> = serde_json::from_value(a["pages"].clone())?;
@@ -302,7 +307,7 @@ fn appel(texte: &str) -> Result<Value> {
         "sport.seance" => {
             let v = vue()?;
             let s = v.seances.iter().find(|s| Some(s.id.as_str()) == a["id"].as_str()).context("séance introuvable")?;
-            let pts = match &s.trace { Some(t) => m.iphone.coffre.read().unwrap().as_ref().map_err(|e| anyhow!(e.clone()))?.trace(t).unwrap_or_default(), None => vec![] };
+            let pts = match &s.trace { Some(t) => m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_err(|e| anyhow!(e.clone()))?.trace(t).unwrap_or_default(), None => vec![] };
             sport::detail(&v, s, &pts)
         }
         // ---------- Jumelages ----------
@@ -311,11 +316,13 @@ fn appel(texte: &str) -> Result<Value> {
         "iphone.repond" => {
             let l = m.iphone.jumelage.lock().unwrap().repond(a["oui"] == true);
             if let Some(l) = l {
-                let mut g = m.iphone.coffre.write().unwrap();
+                let mut g = m.iphone.coffre.write().unwrap_or_else(|e| e.into_inner());
                 let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
-                m.shared.log(format!("iPhone relié : {}", l.nom));
+                let nom = l.nom.clone();
                 c.donnees.lien = Some(l);
                 c.garde()?;
+                drop(g);
+                m.shared.log(format!("iPhone relié : {nom}"));
                 *m.iphone.compteur.lock().unwrap() = 0;
             }
             etat(m)
@@ -323,7 +330,7 @@ fn appel(texte: &str) -> Result<Value> {
         // Identifiants Bluetooth pour réveiller l'iPhone relié (null : aucun iPhone)
         "iphone.reveil" => iphone::cle_reliee(&m.iphone).map(|k| json!({ "service": iphone::uuid(&k, "service"), "signal": iphone::uuid(&k, "signal") })).unwrap_or(Value::Null),
         "iphone.delie" => {
-            let mut g = m.iphone.coffre.write().unwrap();
+            let mut g = m.iphone.coffre.write().unwrap_or_else(|e| e.into_inner());
             let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
             c.donnees.lien = None;
             c.garde()?;
@@ -403,15 +410,19 @@ fn appel(texte: &str) -> Result<Value> {
 
 fn etat(m: &Moteur) -> Value {
     let i = m.identite.lock().unwrap().clone();
-    let s = m.shared.state.lock().unwrap();
+    // Recopié puis rendu : la suite lit le disque et attend le coffre, le journal ne doit pas attendre avec elle
+    let (adresse, recoit, probleme, vu, journal) = {
+        let s = m.shared.state.lock().unwrap();
+        (s.address.clone(), s.receiving.clone(), s.problem.clone(), s.phone_seen, s.journal.iter().take(200).map(|(t, x)| json!({ "date": t.timestamp_millis(), "texte": x })).collect::<Vec<_>>())
+    };
     let dernier = |src: Source| m.store.latest(src).map(|p| json!({ "nom": p.file_name().map(|n| n.to_string_lossy().into_owned()), "date": std::fs::metadata(&p).and_then(|x| x.modified()).ok().map(|t| chrono::DateTime::<chrono::Local>::from(t).timestamp_millis()) }));
-    let g = m.iphone.coffre.read().unwrap();
+    let g = m.iphone.coffre.read().unwrap_or_else(|e| e.into_inner());
     let j = m.iphone.jumelage.lock().unwrap();
     let suivi = *m.iphone.suivi.lock().unwrap();
     json!({
-        "version": env!("CARGO_PKG_VERSION"), "nom": i.nom, "adresse": s.address, "ip": services::local_ip(), "recoit": s.receiving, "probleme": s.problem,
+        "version": env!("CARGO_PKG_VERSION"), "nom": i.nom, "adresse": adresse, "ip": services::local_ip(), "recoit": recoit, "probleme": probleme,
         "iphone": { "agenda": suivi.agenda, "rendezVous": suivi.rendez_vous, "verrouille": suivi.verrouille },
-        "telephoneVu": s.phone_seen.map(|t| t.timestamp_millis()), "journal": s.journal.iter().take(200).map(|(t, x)| json!({ "date": t.timestamp_millis(), "texte": x })).collect::<Vec<_>>(),
+        "telephoneVu": vu.map(|t| t.timestamp_millis()), "journal": journal,
         "sources": Source::ALL.iter().map(|x| (x.id().to_string(), dernier(*x).unwrap_or(Value::Null))).collect::<serde_json::Map<_, _>>(),
         "sante": match g.as_ref() {
             Ok(c) => json!({ "ouvert": true, "iphone": c.donnees.lien.as_ref().map(|l| &l.nom), "recu": c.donnees.recu, "resume": c.donnees.resume, "vide": c.vue().jours.is_empty() && c.vue().seances.is_empty(), "repas": repas::connus(&c.vue()),

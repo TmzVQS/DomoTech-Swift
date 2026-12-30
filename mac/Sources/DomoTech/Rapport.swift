@@ -32,6 +32,7 @@ struct Rapport: View {
             let x = try? await Moteur.appel("rapport", ["source": source, "periode": periode, "date": Jour.texte(jour), "incompletes": incompletes])
             if !Task.isCancelled { r = x ?? J(["etat": "erreur", "erreur": "Le moteur n'a pas répondu."]) }
         }
+        .suitLeJour($jour)
     }
 
     private var page: some View {
