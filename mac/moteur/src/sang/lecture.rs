@@ -200,7 +200,9 @@ pub fn lit(texte: &str, auj: NaiveDate, image: bool) -> Lu {
 fn redresse(t: &str) -> String {
     static EURO: LazyLock<Regex> = LazyLock::new(|| re(r"[€‹«](?=\s?\d)"));
     static BARRE_NOM: LazyLock<Regex> = LazyLock::new(|| re(r"(?m)^(\p{L}{1,3})[/|](?=\p{Ll}{4})"));
-    BARRE_NOM.replace_all(&EURO.replace_all(t, "<"), "${1}l").into_owned()
+    // « 41 µg/L » lu « 41 4g/L » : un second nombre collé à l'unité n'existe pas, c'est le µ
+    static MICRO: LazyLock<Regex> = LazyLock::new(|| re(r"(?<=\d)([ \t]+)4(?=(?:g|mol)/[a-zA-Z])"));
+    MICRO.replace_all(&BARRE_NOM.replace_all(&EURO.replace_all(t, "<"), "${1}l"), "${1}µ").into_owned()
 }
 
 /// Titres de partie : dans les urines, « Glucose » et « Leucocytes » ne sont pas ceux du sang.
@@ -234,7 +236,7 @@ fn valeurs(lignes: &[&str], image: bool) -> Vec<Valeur> {
                 Some(v) => ajoute(&mut out, v),
                 // « CA 19-9 … U/mL » n'est pas le calcium : une unité étrangère à cette analyse en désigne une autre
                 None if nombres(reste).0.iter().any(|n| !n.unite.is_empty() && n.unite != "%") => {
-                    if !a(&COMMENTAIRE, &p) && let Some(v) = inconnue(&ligne) { ajoute(&mut out, v); }
+                    if !a(&COMMENTAIRE, &p) && let Some(v) = inconnue(&ligne) { ajoute(&mut out, Valeur { verifier: image, ..v }); }
                 }
                 // Nom seul (la méthode est entre parenthèses) : le résultat est sur une des lignes suivantes
                 None if !a(&COMMENTAIRE, &avant_nb) => attend = Some((x, 3)),

@@ -320,6 +320,11 @@ fn image_abimee() {
     let v = im(&["Hémoglobine\t112 g/dL\t11,5 à 16,0", "Hématocrite\t361 %\t34,0 à 47,0", "Cholestérol total\t198 g/L\t< 2,00", "TSH\t210 mUI/L\t0,40 à 4,00", "Potassium\t42 mmol/L\t3,5 à 5,1"]);
     assert!(v.len() == 5 && v.iter().all(|v| v.douteuse()), "{v:?}");
     assert!(cherche_flou("mdl cholesterol total").is_none() && cherche_flou("vitamine b7").is_none());
+    // « µ » lu « 4 » : c'est bien 41, pas 4 ; et une unité qui ne va pas à l'analyse se vérifie
+    let v = im(&["Ferritine\t41 4g/L\t30 - 400", "Sodium\t140 g/L\t136 à 145"]);
+    assert_eq!((v[0].code.as_str(), v[0].texte()), ("ferritin", "41 µg/L".into()));
+    assert!(v.len() == 2 && v[1].douteuse(), "{v:?}");
+    assert_eq!(lis("Ferritine\t4 µg/L\t30 - 400").valeurs[0].valeur, 4.0);
     // Un texte propre n'est jamais deviné
     assert!(lis("Hémogiobine\t11,2 gdl\t11,5 à 16,0").valeurs.iter().all(|v| v.code != "hb"));
 }

@@ -123,7 +123,8 @@ extension String {
     var maj: String { prefix(1).uppercased() + dropFirst() }
 }
 
-func nombre(_ v: Double, _ dec: Int = 0) -> String { v.formatted(.number.precision(.fractionLength(dec)).locale(Locale(identifier: "fr_FR"))) }
+/// Jamais « -0 » : une somme vide ou un écart minuscule donne 0.
+func nombre(_ v: Double, _ dec: Int = 0) -> String { (abs(v) * pow(10, Double(dec)) < 0.5 ? 0 : v).formatted(.number.precision(.fractionLength(dec)).locale(Locale(identifier: "fr_FR"))) }
 func duree(minutes m: Double) -> String { let t = Int(m.rounded()); return t < 60 ? "\(t) min" : "\(t / 60) h \(String(format: "%02d", t % 60))" }
 
 // ---------- État de l'appli ----------
