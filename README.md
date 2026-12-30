@@ -12,6 +12,8 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 <img src="docs/captures/sport.png" width="49%" alt="Sport">
 <img src="docs/captures/repas.png" width="49%" alt="Repas">
 <img src="docs/captures/calendrier.png" width="49%" alt="Calendrier">
+<img src="docs/captures/sang.png" width="49%" alt="Prises de sang">
+<img src="docs/captures/assistant.png" width="49%" alt="Assistant">
 </p>
 
 <img src="docs/captures/resume-sombre.png" width="99%" alt="Résumé, en sombre">
@@ -27,6 +29,8 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 |---|---|
 | ✨ **Résumé et Analyses** | Où tu en es : récupération, sommeil, charge d'entraînement, énergie. Ce qui a changé cette semaine, et ce qui va ensemble dans tes habitudes. Tu es comparé à toi-même, et rien ne s'affiche sans assez de jours. |
 | ❤️ **Santé** | Anneaux, sommeil, cœur, poids, signes vitaux… : chaque mesure par jour, semaine, mois ou année. |
+| 🩸 **Prises de sang** | Range tes comptes rendus (PDF, scan ou photo) dans le dossier « Prises de sang » : l'appli les lit et compare la dernière à celle d'avant, résultat par résultat, selon les valeurs de référence du laboratoire. Une photo est toujours à relire avant d'être ajoutée. |
+| 💬 **Assistant** | Pose tes questions sur tes données, ou demande une explication simple d'une prise de sang. C'est l'IA d'Apple, sur ton Mac, sans Internet. Il faut macOS 26 et Apple Intelligence activé. Elle peut se tromper, et ne remplace pas un médecin. |
 | 🏃 **Sport** | Séances, distances, dénivelé, records et tracés sur une carte. |
 | 🍽️ **Repas** | Ceux de NutriFood, ou d'une appli qui écrit dans Santé, comme MyFitnessPal. |
 | 📅 **Calendrier** | Les rendez-vous de Calendrimoi. Ajoute-les en une phrase (« Dentiste mardi à 8h ») : ils vont aussi dans l'app Calendrier de l'iPhone. |
@@ -42,8 +46,8 @@ Il faut un Mac Apple Silicon (M1 ou plus récent) avec macOS 14 ou plus récent.
 2. Elle n'est pas signée par Apple, donc macOS la bloque la première fois : va dans **Réglages Système › Confidentialité et
    sécurité** et choisis **Ouvrir quand même**.
 3. Si tu as déjà DomoTech, quitte-la d'abord. Réglages, sauvegardes et téléphones reliés sont repris.
-4. Si macOS demande l'accès au **trousseau**, choisis **Toujours autoriser** : la clé de tes données de santé y est rangée. Il peut
-   le redemander après une mise à jour.
+4. Si macOS demande l'accès au **trousseau**, choisis **Toujours autoriser** : la clé de tes données de santé y est rangée. Depuis
+   la 2.3.2, il ne le redemande plus à chaque mise à jour.
 
 Les mises à jour sont ensuite proposées dans l'appli. Elles sont signées : un fichier modifié est refusé.
 
@@ -59,7 +63,8 @@ elle n'envoie plus rien toute seule.
 
 ## Vie privée
 
-La santé est rangée chiffrée sur le Mac et n'en sort jamais. L'appli ne contacte que GitHub (mises à jour), OpenStreetMap (adresses
+La santé est rangée chiffrée sur le Mac et n'en sort jamais, prises de sang et questions à l'assistant comprises. Tes comptes rendus restent
+dans ton dossier, tels quels. L'appli ne contacte que GitHub (mises à jour), OpenStreetMap (adresses
 et trajets du calendrier) et Apple Plans (fond de carte d'une séance).
 
 ## Pour les développeurs

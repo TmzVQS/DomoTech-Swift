@@ -240,8 +240,8 @@ struct Racine: View {
     private var interieur: some View {
         NavigationSplitView(columnVisibility: $m.barre) {
             List(selection: Binding(get: { m.page }, set: { if let p = $0 { m.page = p } })) {
-                Section { ligne(.accueil); ligne(.analyses); ligne(.calendrier) }
-                Section("Ma santé") { ligne(.sante); ligne(.sport); ligne(.repas) }
+                Section { ligne(.accueil); ligne(.analyses); ligne(.assistant); ligne(.calendrier) }
+                Section("Ma santé") { ligne(.sante); ligne(.sang); ligne(.sport); ligne(.repas) }
                 Section("Mes écoutes") { ligne(.musique) }
                 Section("Appareils") { ligne(.relier) }
             }
@@ -254,6 +254,8 @@ struct Racine: View {
                 case .accueil: Accueil()
                 case .analyses: Analyses()
                 case .sante: Sante()
+                case .sang: Sang()
+                case .assistant: Assistant()
                 case .sport: Sport()
                 case .repas: Repas()
                 case .musique: Rapport(source: "melodyx", appli: "MéloDyx").id("musique")
@@ -290,7 +292,7 @@ private struct Demarrage: View {
     var body: some View {
         VStack(spacing: 14) {
             ProgressView("Démarrage…")
-            if long { Text("macOS demande peut-être l'accès au trousseau : vos mots de passe de sauvegarde et la clé de vos données de santé y sont rangés. Entrez le mot de passe du Mac et choisissez « Toujours autoriser ».").foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440) }
+            if long { Text("macOS demande peut-être l'accès au trousseau, où sont rangés la clé de vos données de santé et vos mots de passe de sauvegarde. Entrez le mot de passe du Mac et choisissez « Toujours autoriser » : les prochaines mises à jour ne vous le demanderont plus.").foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task { try? await Task.sleep(for: .seconds(3)); long = true }

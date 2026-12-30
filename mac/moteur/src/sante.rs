@@ -115,6 +115,11 @@ pub struct Donnees {
     pub resume: String,
     /// Sauvegardes déjà reprises (appli → fichier).
     pub repris: BTreeMap<String, String>,
+    pub prises: Vec<crate::sang::Prise>,
+    /// Documents retirés par la personne : jamais relus d'eux-mêmes.
+    pub sang_ignores: std::collections::BTreeSet<String>,
+    /// Documents sans résultat d'analyse, et la version du lecteur qui l'a dit : un lecteur amélioré les relit.
+    pub sang_autres: BTreeMap<String, u32>,
 }
 
 /// Les deux origines réunies : l'iPhone d'abord, l'ancien historique là où il n'y a rien.
@@ -250,13 +255,12 @@ fn dechiffre(cle: &Cle, data: &[u8], nom: &str) -> Result<Vec<u8>> {
 fn cle_du_trousseau(creer: bool) -> Result<Cle> {
     let lit = |t: &str| -> Result<Cle> { B64.decode(t.trim())?.try_into().map_err(|_| anyhow!("clé de santé abîmée dans le trousseau")) };
     if cfg!(debug_assertions) && let Ok(t) = std::env::var("ENTREPOT_SANTE_CLE") { return lit(&t); }
-    let e = keyring::Entry::new("Entrepot MacDroid", "sante")?;
-    match e.get_password() {
+    match entrepot::secret::lit("sante") {
         Ok(t) => lit(&t),
         Err(keyring::Error::NoEntry) if creer => {
             let mut c = [0u8; 32];
             rand::fill(&mut c);
-            e.set_password(&B64.encode(c)).context("le trousseau refuse de garder la clé de santé")?;
+            entrepot::secret::retient("sante", &B64.encode(c)).context("le trousseau refuse de garder la clé de santé")?;
             Ok(c)
         }
         Err(keyring::Error::NoEntry) => bail!("la clé de santé n'est plus dans le trousseau"),

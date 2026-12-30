@@ -35,9 +35,14 @@ cp "$(swift build -c "$MODE" --arch arm64 ${SWIFT_PLUS[@]+"${SWIFT_PLUS[@]}"} --
 actool Icone.icon --compile "$APP/Contents/Resources" --platform macosx --minimum-deployment-target 14.0 --app-icon Icone --output-partial-info-plist build/icone.plist --errors --warnings --output-format human-readable-text
 [ -s "$APP/Contents/Resources/Assets.car" ] && [ -s "$APP/Contents/Resources/Icone.icns" ] || { echo "Icône absente." >&2; exit 1; }
 sed "s/@VERSION@/$VERSION/g" Info.plist > "$APP/Contents/Info.plist"
-# Signature « ad hoc », sans compte développeur ; « runtime » interdit d'injecter du code dans l'appli
-codesign --force --options runtime --entitlements DomoTech.entitlements --sign - "$APP"
+# Toujours le même certificat (local, sans compte développeur) : pour macOS, chaque version est la même appli, et les accords déjà
+# donnés (trousseau, Bluetooth, dossiers) restent. « runtime » interdit d'injecter du code dans l'appli
+CERTIFICAT="TmzVQS Local Signing"
+if security find-identity -p codesigning | grep -q "$CERTIFICAT"; then codesign --force --options runtime --timestamp=none --entitlements DomoTech.entitlements --sign "$CERTIFICAT" "$APP"
+elif [ "$MODE" = release ] && [ "${ESSAI:-}" != 1 ]; then echo "Certificat « $CERTIFICAT » absent : les utilisateurs devraient tout réautoriser." >&2; exit 1
+else codesign --force --options runtime --entitlements DomoTech.entitlements --sign - "$APP"; fi
 codesign --verify --strict "$APP"
+[ "${ESSAI:-}" = 1 ] || [ "$MODE" != release ] || codesign -d -r- "$APP" 2>&1 | grep -q 'identifier "app.entrepot.mac.* and certificate leaf' || { echo "Signature instable." >&2; exit 1; }
 vtool -show-build "$APP/Contents/MacOS/DomoTech" | grep -q "sdk $(xcrun --sdk macosx --show-sdk-version)" || { echo "SDK inscrit incorrect : pas de Liquid Glass." >&2; exit 1; }
 if [ "$MODE" = release ] && [ "${ESSAI:-}" != 1 ]; then
     ditto -c -k --sequesterRsrc --keepParent "$APP" dist/DomoTech-Swift.zip

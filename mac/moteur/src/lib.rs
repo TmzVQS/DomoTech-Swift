@@ -3,11 +3,13 @@
 
 pub mod cal;
 pub mod export;
+pub mod ia;
 pub mod iphone;
 pub mod maj;
 pub mod mesures;
 pub mod analyse;
 pub mod repas;
+pub mod sang;
 pub mod sante;
 pub mod sport;
 pub mod tableau;
@@ -51,6 +53,8 @@ static MOTEUR: OnceLock<Moteur> = OnceLock::new();
 fn demarre(rappel: Rappel) -> Result<Value> {
     if MOTEUR.get().is_some() { return Ok(json!({ "ok": true })); }
     system::clean_after_update();
+    // Signée avec un certificat stable : ses propres entrées du trousseau, relues sans rien demander après chaque mise à jour
+    entrepot::secret::a_part("DomoTech");
     if system::autostart_enabled() && !cfg!(debug_assertions) { let _ = system::set_autostart(true); }
     let racine_defaut = entrepot::store::default_root();
     let fichier = directories::ProjectDirs::from("app", "entrepot", "Entrepot MacDroid").map(|d| d.config_dir().join("entrepot.json")).unwrap_or_else(|| racine_defaut.join(".entrepot.json"));
@@ -204,6 +208,15 @@ fn appel(texte: &str) -> Result<Value> {
         return m.agenda.appel(c, &a, &m.store);
     }
     let vue = || m.iphone.coffre.read().unwrap().as_ref().map(|c| c.vue()).map_err(|e| anyhow!(e.clone()));
+    // Prises de sang : copie, et changement enregistré aussitôt
+    let prises = || m.iphone.coffre.read().unwrap().as_ref().map(|c| c.donnees.prises.clone()).map_err(|e| anyhow!(e.clone()));
+    let change = |f: &dyn Fn(&mut sante::Donnees) -> Result<Value>| -> Result<Value> {
+        let mut g = m.iphone.coffre.write().unwrap();
+        let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
+        let r = f(&mut c.donnees)?;
+        c.garde()?;
+        Ok(r)
+    };
     let periode = |d: Period| a["periode"].as_str().and_then(Period::from_id).unwrap_or(d);
     Ok(match methode {
         "etat" => etat(m),
@@ -231,7 +244,7 @@ fn appel(texte: &str) -> Result<Value> {
             if let Some(mdp) = a["mdp"].as_str() {
                 let p = m.store.latest(src).context("aucune sauvegarde")?;
                 entrepot::stats::monivie::decrypt(&std::fs::read(p)?, mdp).map_err(|e| anyhow!("{e}"))?;
-                datasets::keyring_entry(src).context("trousseau")?.set_password(mdp)?;
+                entrepot::secret::retient(src.id(), mdp).context("le trousseau refuse de garder ce mot de passe")?;
             }
             json!(reprend_historique(true))
         }
@@ -250,12 +263,39 @@ fn appel(texte: &str) -> Result<Value> {
             let mut g = m.iphone.coffre.write().unwrap();
             let c = g.as_mut().map_err(|e| anyhow!(e.clone()))?;
             let repris = std::mem::take(&mut c.donnees.repris);
-            c.donnees = sante::Donnees { lien: c.donnees.lien.take(), repris, ..Default::default() };
+            // Les documents restent dans leur dossier : sans cela ils seraient relus aussitôt
+            let mut sang_ignores = std::mem::take(&mut c.donnees.sang_ignores);
+            sang_ignores.extend(c.donnees.prises.drain(..).map(|p| p.id));
+            c.donnees = sante::Donnees { lien: c.donnees.lien.take(), repris, sang_ignores, ..Default::default() };
             c.garde()?;
             c.nettoie_traces();
             m.shared.log("Santé effacée de ce Mac");
             Value::Null
         }
+        // ---------- Prises de sang ----------
+        "sang" => sang::page(&prises()?, jour("date"), jour("avec")),
+        "sang.dossier" => { let d = m.store.root().join("Prises de sang"); std::fs::create_dir_all(&d)?; json!(d) }
+        "sang.connus" => m.iphone.coffre.read().unwrap().as_ref().map(|c| json!(sang::connus(&c.donnees).collect::<Vec<_>>())).map_err(|e| anyhow!(e.clone()))?,
+        "sang.lit" => {
+            let (id, f) = (a["id"].as_str().context("id")?, a["fichier"].as_str().unwrap_or(""));
+            let pages: Vec<Vec<sang::lecture::Morceau>> = serde_json::from_value(a["pages"].clone())?;
+            let texte = pages.iter().map(|p| sang::lecture::en_lignes(p)).collect::<Vec<_>>().join("\n");
+            let e = change(&|d| Ok(json!(sang::ajoute(d, id, f, &texte, a["image"] == true, auj))))?;
+            // Jamais le nom du fichier ni un résultat dans le journal, qui n'est pas chiffré
+            if e == "ajoutee" || e == "averifier" { m.shared.log(if e == "ajoutee" { "Prise de sang ajoutée" } else { "Prise de sang lue, à vérifier" }); (m.evenement)(json!({ "e": "sante" })); }
+            e
+        }
+        "sang.corrige" => { change(&|d| { let p = d.prises.iter_mut().find(|p| Some(p.id.as_str()) == a["id"].as_str()).context("prise de sang introuvable")?; sang::corrige(p, &a, auj)?; Ok(Value::Null) })?; (m.evenement)(json!({ "e": "sante" })); Value::Null }
+        "sang.retire" => { let id = a["id"].as_str().context("id")?; change(&|d| { d.prises.retain(|p| p.id != id); d.sang_ignores.insert(id.into()); Ok(Value::Null) })?; (m.evenement)(json!({ "e": "sante" })); Value::Null }
+        // Relire aussi les documents retirés ou qui n'avaient rien donné
+        "sang.relit" => change(&|d| { d.sang_ignores.clear(); d.sang_autres.clear(); Ok(Value::Null) })?,
+        // ---------- IA du Mac : seulement des faits calculés ici ----------
+        "ia.faits" => {
+            if a["sujet"] == "sang" { json!(ia::faits_sang(&sang::page(&prises()?, jour("date"), jour("avec")), true)) }
+            else { let b = appel(r#"{"m":"analyse"}"#)?; json!(ia::faits(&*vue()?, &b, &prises()?, auj, a["question"].as_str().unwrap_or(""))) }
+        }
+        "ia.limite" => json!(ia::limite(a["question"].as_str().unwrap_or(""))),
+        "ia.verifie" => json!(ia::inventes(a["texte"].as_str().unwrap_or(""), a["faits"].as_str().unwrap_or(""))),
         "sport.bilan" => sport::bilan(&*vue()?, periode(Period::Month), jour("date").unwrap_or(auj).min(auj), a["sport"].as_str()),
         "sport.records" => sport::records(&*vue()?),
         "sport.seance" => {

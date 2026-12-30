@@ -9,6 +9,7 @@ struct Accueil: View {
     @State private var musique = J()
     @State private var analyse = J()
     @State private var repasSante = J()
+    @State private var sang = J()
 
     var body: some View {
         Defile {
@@ -45,6 +46,13 @@ struct Accueil: View {
                         }.contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 } else { resume("Repas cette semaine", "fork.knife", .repas, repas) }
+                if let d = sang.date.dt {
+                    Button { m.page = .sang } label: {
+                        Carte(titre: "Dernière prise de sang", symbole: "drop.fill", couleur: Teinte.page(.sang), note: Jour.court(d)) {
+                            VStack(alignment: .leading, spacing: 3) { Text(sang.bilan.titre.t).font(.title3.weight(.semibold)); Text(sang.bilan.texte.t).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
                 resume("Musique cette semaine", "music.note", .musique, musique)
             }
             if !sante.mesures.l.isEmpty {
@@ -58,6 +66,7 @@ struct Accueil: View {
             sante = (try? await Moteur.appel("sante.mesures")) ?? J()
             analyse = (try? await Moteur.appel("analyse")) ?? J()
             repasSante = (try? await Moteur.appel("repas.sante", ["periode": "week"])) ?? J()
+            sang = (try? await Moteur.appel("sang")) ?? J()
             sport = (try? await Moteur.appel("sport.bilan", ["periode": "month"])) ?? J()
         }
         .task(id: m.vEtat) {

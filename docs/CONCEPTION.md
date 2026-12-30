@@ -546,9 +546,12 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   un fichier non signé. Publier : `mac/release.sh x.y.z "notes"`.
   Une seule fenêtre (`MiseAJour.swift`, 2.3.1), ouverte du menu, de la barre des menus, des Réglages et du Résumé : elle cherche, répond
   (à jour, disponible avec ses nouveautés, erreur) et installe. Une action donne toujours sa réponse là où l'on a cliqué.
-- **Signature Apple** : aucune (ad hoc, avec « hardened runtime »). Le certificat de développement contient l'adresse
-  e-mail : ne jamais l'utiliser pour une version publique. Conséquences : « Ouvrir quand même » à la première ouverture,
-  accès au trousseau redemandé après une mise à jour, rappels dans notre propre petite fenêtre.
+- **Signature Apple** : aucune. Depuis 2.3.2, signée avec le certificat local « TmzVQS Local Signing » (**à sauvegarder**) et « hardened
+  runtime ». Avant, la signature ad hoc changeait d'identité à chaque version : macOS redemandait tout (trousseau, Bluetooth). Essayé
+  avec un trousseau jetable : ad hoc refusé après mise à jour, certificat accepté sans question. L'appli garde ses secrets dans ses
+  propres entrées « DomoTech » (`bureau/src/secret.rs`), écrites par elle ; les anciennes sont reprises une fois et laissées pour l'appli
+  Rust. Le certificat de développement Apple contient l'adresse e-mail : jamais pour une version publique. Restent « Ouvrir quand
+  même » à la première ouverture, et les rappels dans notre propre petite fenêtre.
 - **Ce qui sort du Mac** : GitHub (mises à jour), OpenStreetMap (adresses et trajets, si demandé), Apple Plans (fond de
   carte d'une séance : Apple voit la zone affichée). Jamais les données de santé.
 - **Audit (2.0.0)** : `cargo audit` sans vulnérabilité (`quick-xml` et `serde_json` mis à jour ; restent des paquets « non
@@ -579,6 +582,16 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   `cacheDisplay` (`ENTREPOT_CAPTURE`) dessine mal le verre : photographier la vraie fenêtre avec `screencapture -l`, Mac déverrouillé.
   Barre d'outils de SwiftUI (`sceneBridgingOptions`). Dans cette
   fenêtre gérée à la main, ni le bouton de la barre latérale ni celui de retour ne sont fournis : `BoutonBarre` et `PageOuverte`.
+- **Prises de sang (2.3.2, `mac/moteur/src/sang/`)** : catalogue de 72 analyses, lecteur et comparaison repris de Médifiche, avec ses tests
+  (corriger les deux). Swift ne fait que lire (`Lecteur.swift` : mots placés de PDFKit, ou Vision pour les images, sans correction de
+  langue). Dossier « Prises de sang » surveillé, ou un autre au choix ; documents jamais modifiés. Résultats dans le coffre chiffré ; ni
+  nom de fichier ni résultat dans le journal. « Mieux » = plus près des valeurs de référence du laboratoire ; un écart sous la variation
+  habituelle est « stable ». Image, date absente, valeur étonnante ou autre date de naissance : accord demandé, rien ne compte avant.
+  `lecture::VERSION` : à augmenter quand le lecteur progresse, pour relire les documents qui n'avaient rien donné.
+- **IA locale (2.3.2, `ia.rs`, `IA.swift`)** : modèle d'Apple sur le Mac (FoundationModels, macOS 26), jamais Private Cloud Compute. Le
+  moteur calcule et juge ; l'IA ne fait que mettre en phrases des faits choisis selon la question. Contrôles dans le code, pas dans la
+  consigne : nombre absent des faits, nombre en lettres ou jugement sans preuve → refait une fois, puis écarté ; diagnostic, traitement et
+  urgence → réponse écrite d'avance. « Faits utilisés » sous chaque réponse. Conversation gardée en mémoire seulement.
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
   Les tests ne doivent jamais lire le vrai trousseau (macOS ouvre une fenêtre et le test attend).

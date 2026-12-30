@@ -1,0 +1,198 @@
+import AppKit
+import SwiftUI
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+/// L'IA d'Apple, sur ce Mac : elle met en phrases des faits déjà calculés par le moteur. Rien ne part sur Internet.
+/// Un nombre absent des faits rend la réponse suspecte : elle est refaite une fois, puis écartée.
+enum IA {
+    enum Dispo: Equatable { case prete, aActiver, seTelecharge, impossible(String) }
+
+    @MainActor static var dispo: Dispo {
+        #if canImport(FoundationModels)
+        if #available(macOS 26, *) {
+            switch SystemLanguageModel.default.availability {
+            case .available: return SystemLanguageModel.default.supportsLocale(Locale(identifier: "fr_FR")) ? .prete : .impossible("L'IA de ce Mac ne parle pas encore français.")
+            case .unavailable(.appleIntelligenceNotEnabled): return .aActiver
+            case .unavailable(.modelNotReady): return .seTelecharge
+            default: return .impossible("L'IA d'Apple n'est pas disponible sur ce Mac.")
+            }
+        }
+        #endif
+        return .impossible("L'IA d'Apple demande macOS 26 ou plus récent.")
+    }
+
+    static let regles = """
+    Tu aides une personne à comprendre ses propres données de santé, dans l'application DomoTech. Réponds en français simple, en la vouvoyant, sans jargon, sans titre et sans tableau.
+    Utilise uniquement les FAITS fournis. Écris les nombres en chiffres, exactement comme dans les faits, avec leur unité. Ne calcule rien, n'invente aucun nombre, aucune date et aucun événement.
+    Les faits disent déjà si un résultat est trop haut, trop bas, trop court, normal, assez ou stable : reprends exactement ces mots, sans les changer. Quand ils ne le disent pas, donne la valeur et son évolution, sans juger.
+    Seules les prises de sang ont des valeurs de référence.
+    Réponds seulement à la question. Si les faits ne permettent pas d'y répondre, dis-le en une seule phrase, et rien d'autre.
+    Ne pose jamais de diagnostic, ne conseille aucun médicament, aucun complément et aucune dose. Conseille d'en parler au médecin seulement pour un résultat TROP HAUT, TROP BAS ou élevé.
+    """
+
+    /// Les repères en majuscules des faits, remis en écriture normale.
+    private static func propre(_ t: String) -> String {
+        [("TROP HAUT", "trop haut"), ("TROP BAS", "trop bas"), ("AMÉLIORATION", "amélioration"), ("MOINS BIEN", "moins bien")].reduce(t.trimmingCharacters(in: .whitespacesAndNewlines)) { $0.replacingOccurrences(of: $1.0, with: $1.1) }
+    }
+
+    /// Réponse vérifiée, ou une erreur à montrer.
+    static func repond(_ demande: String, faits: String) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(macOS 26, *) {
+            var consigne = "FAITS\n\(faits)\n\nDEMANDE\n\(demande)"
+            for essai in 0..<2 {
+                let s = LanguageModelSession(model: SystemLanguageModel(guardrails: .permissiveContentTransformations), instructions: regles)
+                let r: String
+                do { r = try await s.respond(to: consigne, options: GenerationOptions(temperature: essai == 0 ? 0.1 : 0.5, maximumResponseTokens: 700)).content }
+                catch is CancellationError { throw CancellationError() }
+                catch { throw Erreur("L'IA de ce Mac n'a pas pu répondre à cette demande. Essayez de la formuler autrement.") }
+                let faux = try await Moteur.appel("ia.verifie", ["texte": r, "faits": faits + "\n" + demande]).textes
+                if faux.isEmpty { return propre(r) }
+                consigne += "\n\nAttention : ceci n'est pas dans les faits, ne l'écris pas, et garde tous les nombres en chiffres : \(faux.joined(separator: " ; "))."
+            }
+            throw Erreur("L'IA a écrit un chiffre ou un jugement qui n'est pas dans vos données : sa réponse n'est pas affichée. Posez la question autrement.")
+        }
+        #endif
+        throw Erreur("L'IA de ce Mac n'est pas disponible.")
+    }
+}
+
+/// Pourquoi l'IA n'est pas là, et quoi faire.
+struct IAAbsente: View {
+    var body: some View {
+        switch IA.dispo {
+        case .prete: EmptyView()
+        case .aActiver:
+            HStack {
+                Text("Pour des explications écrites sur ce Mac, activez Apple Intelligence.").foregroundStyle(.secondary)
+                Button("Ouvrir les réglages") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Siri-Settings.extension")!) }
+            }
+        case .seTelecharge: Text("Apple Intelligence se télécharge encore : réessayez dans quelques minutes.").foregroundStyle(.secondary)
+        case .impossible(let t): Text(t).foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct MentionIA: View {
+    var body: some View { Label("Écrit par l'IA de ce Mac, sans Internet. Elle peut se tromper : vos chiffres font foi, votre médecin aussi.", systemImage: "sparkles").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+}
+
+/// Les faits donnés à l'IA, pour vérifier sa réponse.
+struct FaitsUtilises: View {
+    let t: String
+    @State private var ouvert = false
+    var body: some View {
+        DisclosureGroup("Faits utilisés", isExpanded: $ouvert) { Text(t.trimmingCharacters(in: .whitespacesAndNewlines)).font(.callout).foregroundStyle(.secondary).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }.font(.callout)
+    }
+}
+
+/// Texte de l'IA : « **gras** » et listes simples.
+struct TexteIA: View {
+    let t: String
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(t.split(separator: "\n", omittingEmptySubsequences: true).enumerated()), id: \.offset) { _, l in
+                let l = l.trimmingCharacters(in: .whitespaces), puce = l.hasPrefix("- ") || l.hasPrefix("* ") || l.hasPrefix("• ")
+                let x = (puce ? String(l.dropFirst(2)) : l).trimmingCharacters(in: CharacterSet(charactersIn: "# "))
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    if puce { Text("•").foregroundStyle(.secondary) }
+                    Text((try? AttributedString(markdown: x)) ?? AttributedString(x)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// ---------- Assistant ----------
+
+/// Questions sur ses propres données. La conversation n'est pas enregistrée.
+@MainActor @Observable
+final class Conversation {
+    static let ici = Conversation()
+    struct Echange: Identifiable { let id = UUID(); let question: String; var reponse: String?; var erreur: String?; var fixe = false; var faits = "" }
+    var l: [Echange] = []
+    var enCours: Task<Void, Never>?
+
+    func pose(_ q: String) {
+        let q = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty, enCours == nil else { return }
+        let avant = l.last { $0.reponse != nil }
+        let e = Echange(question: q)
+        l.append(e)
+        enCours = Task {
+            defer { enCours = nil }
+            do {
+                // Diagnostic, traitement, urgence : réponse écrite d'avance, jamais par l'IA
+                if let t = try await Moteur.appel("ia.limite", ["question": q]).s {
+                    if let i = l.firstIndex(where: { $0.id == e.id }) { l[i].reponse = t; l[i].fixe = true }
+                    return
+                }
+                let faits = try await Moteur.appel("ia.faits", ["question": q]).t
+                let suite = avant.map { "(Question précédente : \($0.question)\nRéponse donnée : \($0.reponse!.prefix(600)))\n\n" } ?? ""
+                let r = try await IA.repond(suite + q + "\n(Réponds en 2 à 6 phrases, avec les valeurs utiles.)", faits: faits)
+                if let i = l.firstIndex(where: { $0.id == e.id }) { l[i].reponse = r; l[i].faits = faits }
+            } catch { if let i = l.firstIndex(where: { $0.id == e.id }) { if Task.isCancelled { l.remove(at: i) } else { l[i].erreur = error.localizedDescription } } }
+        }
+    }
+}
+
+struct Assistant: View {
+    @Bindable private var c = Conversation.ici
+    @State private var texte = ""
+    @FocusState private var saisie: Bool
+    private let idees = ["Résume ma semaine en quelques phrases.", "Comment évolue mon sommeil ?", "Qu'est-ce qui a changé dans ma dernière prise de sang ?", "Quels points noter pour mon prochain rendez-vous chez le médecin ?", "Est-ce que je bouge assez en ce moment ?"]
+
+    var body: some View {
+        Group {
+            if IA.dispo != .prete { Vide(symbole: "sparkles", titre: "Posez vos questions à ce Mac", texte: "L'assistant répond à partir de vos mesures, sans rien envoyer sur Internet.") { IAAbsente() } }
+            else { page }
+        }
+        .navigationTitle("Assistant")
+        .toolbar { ToolbarItem(placement: .primaryAction) { if !c.l.isEmpty { Button { c.enCours?.cancel(); c.l = [] } label: { Label("Nouvelle conversation", systemImage: "square.and.pencil") }.help("Nouvelle conversation") } } }
+    }
+
+    private var page: some View {
+        ScrollViewReader { p in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if c.l.isEmpty { accueil }
+                    ForEach(c.l) { e in
+                        Text(e.question).padding(.horizontal, 14).padding(.vertical, 9).background(Teinte.page(.assistant).opacity(0.16), in: .rect(cornerRadius: 16)).frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 60).textSelection(.enabled)
+                        if let r = e.reponse { Carte { TexteIA(t: r); if !e.fixe { MentionIA(); FaitsUtilises(t: e.faits) } } }
+                        else if let x = e.erreur { Label(x, systemImage: "exclamationmark.bubble").foregroundStyle(.secondary) }
+                        else { HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Réflexion sur ce Mac…").foregroundStyle(.secondary) } }
+                    }
+                    Color.clear.frame(height: 1).id("fin")
+                }.padding(20).frame(maxWidth: 820).frame(maxWidth: .infinity)
+            }
+            .onChange(of: c.l.last?.reponse) { withAnimation { p.scrollTo("fin") } }
+            .onChange(of: c.l.count) { withAnimation { p.scrollTo("fin") } }
+        }
+        .safeAreaInset(edge: .bottom) {
+            HStack(spacing: 10) {
+                TextField("Une question sur vos données…", text: $texte, axis: .vertical).textFieldStyle(.plain).lineLimit(1...4).focused($saisie).onSubmit(envoie)
+                if c.enCours != nil { Button { c.enCours?.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }.buttonStyle(.plain).help("Arrêter").accessibilityLabel("Arrêter") }
+                else { Button(action: envoie) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(texte.isEmpty ? Color.secondary : Teinte.page(.assistant)) }.buttonStyle(.plain).disabled(texte.isEmpty).help("Envoyer").accessibilityLabel("Envoyer") }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 11).verre(20).frame(maxWidth: 780).padding(.horizontal, 20).padding(.bottom, 16)
+        }
+        .onAppear { saisie = true }
+        #if DEBUG
+        .task { if let q = Essai.lit("QUESTION") { for x in q.split(separator: "|") { c.pose(String(x)); await c.enCours?.value } } }
+        #endif
+    }
+
+    private var accueil: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Posez vos questions à ce Mac").font(.largeTitle.bold())
+            Text("L'assistant répond à partir de vos mesures, de vos séances, de vos repas et de vos prises de sang. Tout se passe sur ce Mac, sans Internet, et la conversation n'est pas gardée.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(idees, id: \.self) { i in Button { c.pose(i) } label: { Label(i, systemImage: "text.bubble").padding(.vertical, 4) }.buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large) }
+            }.padding(.top, 6)
+        }.padding(.top, 20)
+    }
+
+    private func envoie() { guard c.enCours == nil else { return }; c.pose(texte); texte = "" }
+}

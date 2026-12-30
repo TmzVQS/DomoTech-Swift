@@ -172,7 +172,7 @@ struct ReglagesGeneral: View {
         let o = NSOpenPanel()
         o.canChooseDirectories = true; o.canChooseFiles = false; o.canCreateDirectories = true
         o.message = "Où ranger le dossier des sauvegardes ? Tout son contenu y sera déplacé."
-        if o.runModal() == .OK, let u = o.url { Task { if let r = await m.fait("dossier.deplace", ["chemin": u.path]) { m.message = "Le dossier est maintenant dans \(r.t)" } } }
+        if o.runModal() == .OK, let u = o.url { Task { if let r = await m.fait("dossier.deplace", ["chemin": u.path]) { await DossierSang.ici.demarre(); m.message = "Le dossier est maintenant dans \(r.t)" } } }
     }
 }
 
@@ -206,11 +206,11 @@ struct ReglagesPrives: View {
     var body: some View {
         Form {
             Section {
-                Text("Les données de santé sont gardées chiffrées sur ce Mac, avec une clé rangée dans le trousseau. Le tracé d'une séance ouvre une carte Apple : la zone affichée est demandée à Apple. Les trajets du calendrier et la recherche d'adresses interrogent OpenStreetMap.").font(.callout).foregroundStyle(.secondary)
+                Text("Les données de santé et les résultats de vos prises de sang sont gardés chiffrés sur ce Mac, avec une clé rangée dans le trousseau. L'assistant répond sur ce Mac, sans Internet. Le tracé d'une séance ouvre une carte Apple : la zone affichée est demandée à Apple. Les trajets du calendrier et la recherche d'adresses interrogent OpenStreetMap.").font(.callout).foregroundStyle(.secondary)
                 Button("Effacer la santé de ce Mac…", role: .destructive) { efface = true }
             }
         }
         .formStyle(.grouped)
-        .confirmationDialog("Effacer toutes les données de santé et de sport de ce Mac ?", isPresented: $efface) { Button("Effacer", role: .destructive) { Task { await m.fait("sante.efface", dit: "Santé effacée de ce Mac."); m.vSante += 1 } } } message: { Text("L'iPhone et l'app Santé ne sont pas touchés : le prochain envoi remplira de nouveau cette page.") }
+        .confirmationDialog("Effacer toutes les données de santé et de sport de ce Mac ?", isPresented: $efface) { Button("Effacer", role: .destructive) { Task { await m.fait("sante.efface", dit: "Santé effacée de ce Mac."); m.vSante += 1 } } } message: { Text("L'iPhone et l'app Santé ne sont pas touchés : le prochain envoi remplira de nouveau cette page. Les résultats de vos prises de sang sont effacés aussi ; les documents restent dans leur dossier.") }
     }
 }
