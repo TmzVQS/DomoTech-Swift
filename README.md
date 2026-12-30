@@ -7,16 +7,17 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 
 <p>
 <img src="docs/captures/resume.png" width="49%" alt="Résumé">
-<img src="docs/captures/analyses.png" width="49%" alt="Analyses">
 <img src="docs/captures/sante.png" width="49%" alt="Santé">
+<img src="docs/captures/analyses.png" width="49%" alt="Analyses">
+<img src="docs/captures/categorie.png" width="49%" alt="Une catégorie : le sommeil">
+<img src="docs/captures/sang.png" width="49%" alt="Prises de sang">
+<img src="docs/captures/assistant.png" width="49%" alt="Assistant">
 <img src="docs/captures/sport.png" width="49%" alt="Sport">
 <img src="docs/captures/repas.png" width="49%" alt="Repas">
-<img src="docs/captures/calendrier.png" width="49%" alt="Calendrier">
-<img src="docs/captures/categorie.png" width="49%" alt="Une catégorie : le cœur">
-<img src="docs/captures/assistant.png" width="49%" alt="Assistant">
 </p>
 
-<img src="docs/captures/resume-sombre.png" width="99%" alt="Résumé, en sombre">
+<img src="docs/captures/resume-sombre.png" width="49%" alt="Résumé, en sombre">
+<img src="docs/captures/calendrier.png" width="49%" alt="Calendrier">
 
 *(données inventées)*
 
