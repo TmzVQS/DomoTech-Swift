@@ -8,6 +8,7 @@ pub mod iphone;
 pub mod maj;
 pub mod mesures;
 pub mod analyse;
+pub mod conseils;
 pub mod repas;
 pub mod sang;
 pub mod sante;

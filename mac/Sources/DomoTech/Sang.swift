@@ -82,10 +82,14 @@ struct Sang: View {
                 entete
                 CarteBilanSang(r: r, date: r.date.t, avec: avec)
                 let l = r.lignes.l
-                let surveille = l.filter { ($0.etat.d ?? 0) != 0 || $0.sens.i < 0 }, mieux = l.filter { ($0.etat.d ?? 0) == 0 && $0.sens.i > 0 }
+                let surveille = l.filter { $0.groupe.t == "surveille" }, mieux = l.filter { $0.groupe.t == "mieux" }, reste = l.filter { $0.groupe.t == "reste" }
                 if !surveille.isEmpty { TitreGroupe("À surveiller"); tableau(surveille.filter { $0.sens.i < 0 } + surveille.filter { $0.sens.i >= 0 }) }
+                if !r.conseils.l.isEmpty {
+                    TitreGroupe("Que faire pour aller mieux ?")
+                    ForEach(Array(r.conseils.l.enumerated()), id: \.element.titre.t) { i, c in CarteConseil(c: c, couleur: Teinte.page(.sang), symbole: "drop.fill", ouvert: i == 0).id("\(r.date.t) \(c.titre.t)") }
+                    Text(mentionConseils).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
                 if !mieux.isEmpty { TitreGroupe("De retour à la normale"); tableau(mieux) }
-                let reste = l.filter { ($0.etat.d ?? 0) == 0 && $0.sens.i == 0 }
                 if !reste.isEmpty {
                     TitreGroupe(surveille.isEmpty && mieux.isEmpty ? "Vos résultats" : "Le reste")
                     ForEach(reste.reduce(into: [String]()) { if $0.last != $1.famille.t { $0.append($1.famille.t) } }, id: \.self) { f in
@@ -94,7 +98,7 @@ struct Sang: View {
                 }
                 if !r.manquent.l.isEmpty { Text("Pas mesurés cette fois : \(r.manquent.textes.joined(separator: ", ")).").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 documents
-                Text("« Mieux » veut dire ici : plus près des valeurs de référence imprimées par le laboratoire. Un écart plus petit que les variations habituelles du corps est dit stable. Ces repères ne remplacent pas l'avis de votre médecin, qui connaît votre situation.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+                Text("« Mieux » veut dire ici : plus près des valeurs de référence imprimées par le laboratoire. « Stable » : resté dans ces valeurs, ou resté en dehors sans bouger plus que les variations habituelles du corps. Ces repères ne remplacent pas l'avis de votre médecin, qui connaît votre situation.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
             }
         }
     }
@@ -180,6 +184,13 @@ private struct CarteSouci: View {
     private func ouvre() { guard !mdp.isEmpty else { return }; enCours = true; Task { erreur = await DossierSang.ici.ouvre(s, mdp); mdp = ""; enCours = false } }
 }
 
+/// À quelle prise de sang chaque résultat est comparé.
+private func compareA(_ r: J) -> String? {
+    guard r.compares.i > 0, let d = r.avec.dt else { return nil }
+    let j = Jour.ecrit(d, "d MMMM yyyy")
+    return r.choisi.b ? "Comparé au \(j)." : "Comparé au \(j), ou à la dernière fois où l'analyse a été faite."
+}
+
 /// La réponse d'abord : mieux, pareil ou moins bien ; puis, sur demande, l'explication de l'IA du Mac.
 private struct CarteBilanSang: View {
     let r: J
@@ -197,6 +208,7 @@ private struct CarteBilanSang: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(r.bilan.titre.t).font(.title2.bold())
                     Text(r.bilan.texte.t).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let c = compareA(r) { Text(c).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 }
                 Spacer(minLength: 8)
                 if r.compares.i > 0 { HStack(spacing: 18) { compte(r.mieux.i, "mieux", "arrow.up.heart.fill", Teinte.bien); compte(r.stable.i, "stables", "equal", .secondary); compte(r.moins.i, "moins bien", "exclamationmark.triangle.fill", Teinte.attention) }.fixedSize() }
@@ -236,6 +248,38 @@ private struct CarteBilanSang: View {
     }
 }
 
+/// Nom d'une analyse. La précision entre parenthèses passe dessous, en petit : « Cholestérol LDL », puis « mauvais ».
+private struct NomSang: View {
+    let t: String
+    private var morceaux: (String, String?) {
+        guard t.hasSuffix(")"), let r = t.range(of: " (", options: .backwards) else { return (t, nil) }
+        let p = t[r.upperBound...].dropLast()
+        return p.count > 2 ? (String(t[..<r.lowerBound]), String(p)) : (t, nil)
+    }
+    var body: some View {
+        let (n, p) = morceaux
+        VStack(alignment: .leading, spacing: 1) {
+            Text(n).fontWeight(.medium)
+            if let p { Text(p).font(.caption).foregroundStyle(.secondary) }
+        }.multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Le résultat contre celui d'avant. Les mots viennent du moteur : les mêmes sur le Mac et l'iPhone.
+private struct EvolutionSang: View {
+    let x: J
+    var body: some View {
+        let s = x.sens.i
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let v = x.verdict.s, v != "inconnu" { Image(systemName: s > 0 ? "arrow.up.heart.fill" : s < 0 ? "exclamationmark.triangle.fill" : "equal").imageScale(.small) }
+                Text(x.court.t)
+            }.foregroundStyle(s > 0 ? Teinte.bien : s < 0 ? Teinte.attention : .secondary)
+            if let d = x.avant.dit.s { Text(d).foregroundStyle(.secondary).monospacedDigit() }
+        }.font(.caption).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// Un résultat : valeur, place dans les valeurs de référence, évolution. Un clic ouvre l'historique et l'explication.
 struct LigneSang: View {
     let x: J
@@ -257,17 +301,18 @@ struct LigneSang: View {
 
     private var large: some View {
         HStack(spacing: 14) {
-            Text(x.nom.t).fontWeight(.medium).lineLimit(1).frame(minWidth: 170, maxWidth: .infinity, alignment: .leading)
-            valeur.frame(width: 120, alignment: .trailing)
+            // Largeur idéale fixe : toutes les lignes choisissent la même mise en page, quel que soit leur nom
+            NomSang(t: x.nom.t).frame(minWidth: 170, idealWidth: 170, maxWidth: .infinity, alignment: .leading)
+            valeur.frame(width: 125, alignment: .trailing)
             Reglette(x: x).frame(width: 130)
-            evolution.frame(width: 210, alignment: .leading)
+            EvolutionSang(x: x).frame(width: 210, alignment: .leading)
             fleche
         }
     }
     private var etroit: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack { Text(x.nom.t).fontWeight(.medium).lineLimit(1); Spacer(minLength: 8); valeur; fleche }
-            HStack(spacing: 14) { Reglette(x: x).frame(width: 120); evolution; Spacer(minLength: 0) }
+            HStack(alignment: .firstTextBaseline) { NomSang(t: x.nom.t); Spacer(minLength: 8); valeur.layoutPriority(1); fleche }
+            HStack(spacing: 14) { Reglette(x: x).frame(width: 120); EvolutionSang(x: x); Spacer(minLength: 0) }
         }
     }
     private var fleche: some View { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary).rotationEffect(.degrees(ouvert ? 90 : 0)) }
@@ -275,21 +320,17 @@ struct LigneSang: View {
     private var valeur: some View {
         HStack(spacing: 5) {
             if let e = x.etat.d, e != 0 { Image(systemName: e > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill").foregroundStyle(Teinte.attention).accessibilityLabel(e > 0 ? "au-dessus" : "en dessous") }
-            Text(x.texte.t).fontWeight(.semibold).monospacedDigit().lineLimit(1)
+            Text(x.texte.t).fontWeight(.semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
         }
     }
 
-    @ViewBuilder private var evolution: some View {
-        if let v = x.verdict.s {
-            let s = x.sens.i
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Image(systemName: s > 0 ? "arrow.up.heart.fill" : s < 0 ? "exclamationmark.triangle.fill" : "equal").imageScale(.small)
-                    Text(["revenu": "De retour à la normale", "rapproche": "S'améliore", "dedans": "Normal, comme avant", "dehors": "Sans vrai changement", "eloigne": "S'éloigne", "sorti": "Sorti de la norme", "inconnu": "Pas de référence"][v] ?? "").lineLimit(1)
-                }.foregroundStyle(s > 0 ? Teinte.bien : s < 0 ? Teinte.attention : .secondary)
-                Text("avant : \(x.avant.texte.t)").foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-            }.font(.caption)
-        } else { Text((x.etat.d ?? 1) == 0 ? "Normal, première mesure" : "Première mesure").font(.caption).foregroundStyle(.secondary) }
+    /// « Se rapproche des valeurs de référence depuis le 20 mai 2026 (− 12 %). »
+    private var evolue: String? {
+        guard let a = x.avant.date.dt else { return nil }
+        let depuis = "depuis le \(Jour.ecrit(a, "d MMMM yyyy"))", p = x.pourcent.d.map { abs($0) < 0.5 ? "moins de 1 % d'écart" : "\($0 > 0 ? "+" : "−") \(nombre(abs($0))) %" }
+        if x.verdict.t == "inconnu" { return p.map { "\($0.maj) \(depuis)." } }
+        let mot = x.court.t.hasPrefix("De trop") ? x.court.t : x.mot.t
+        return "\(mot) \(depuis)" + (p.map { " (\($0)\(x.petit.b ? ", dans les variations habituelles" : ""))" } ?? "") + "."
     }
 
     private var detail: some View {
@@ -297,15 +338,17 @@ struct LigneSang: View {
             if x.serie.l.count > 1 { CourbeSang(x: x).frame(height: 170) }
             VStack(alignment: .leading, spacing: 4) {
                 if !x.bornes.t.isEmpty { Text("Valeurs de référence du laboratoire : \(x.bornes.t)").foregroundStyle(.secondary) }
-                if let a = x.avant.date.dt { Text("\(x.mot.t) depuis le \(Jour.ecrit(a, "d MMMM yyyy"))" + (x.pourcent.d.map { " (\($0 >= 0 ? "+" : "−") \(nombre(abs($0))) %\(x.petit.b ? ", dans les variations habituelles" : ""))" } ?? "") + ".") }
+                if let p = evolue { Text(p) }
+                if let c = x.avant.converti.s { Text("Le laboratoire avait écrit \(x.avant.texte.t), soit environ \(c).").foregroundStyle(.secondary) }
                 if !x.role.t.isEmpty { Text(x.role.t) }
                 if !x.causes.t.isEmpty { Text("Causes fréquentes : \(x.causes.t)") }
             }.font(.callout).fixedSize(horizontal: false, vertical: true)
+            if !x.gestes.l.isEmpty { Text("Que faire ?").font(.headline); Gestes(l: x.gestes.textes); AvisMedecin(t: x.medecin.t, presse: 0) }
         }
     }
 }
 
-/// Place du résultat par rapport aux valeurs de référence ; le point pâle est la fois d'avant.
+/// Place du résultat par rapport aux valeurs de référence ; le point pâle est le résultat auquel on compare.
 private struct Reglette: View {
     let x: J
     private func place(_ v: Double, _ b: Double?, _ h: Double?) -> Double {
@@ -322,14 +365,14 @@ private struct Reglette: View {
         let b = x.bas.d, h = x.haut.d
         if let v = x.v.d, b != nil || h != nil {
             let zone = b != nil && h != nil ? (0.25, 0.75) : h != nil ? (0.0, 0.7) : (0.3, 1.0)
-            let s = x.serie.l, avant = s.count > 1 ? s[s.count - 2] : J()
+            let avant = x.avant, pareil = (avant.bas.d == nil) == (b == nil) && (avant.haut.d == nil) == (h == nil)
             GeometryReader { g in
                 let w = g.size.width, y = g.size.height / 2
                 Capsule().fill(Teinte.piste).frame(height: 5).position(x: w / 2, y: y)
                 Capsule().fill(Teinte.bien.opacity(0.38)).frame(width: w * (zone.1 - zone.0), height: 5).position(x: w * (zone.0 + zone.1) / 2, y: y)
-                if let a = avant.v.d { Circle().fill(Color.secondary.opacity(0.5)).frame(width: 7, height: 7).position(x: w * place(a, avant.bas.d ?? b, avant.haut.d ?? h), y: y) }
-                Circle().fill((x.etat.d ?? 0) == 0 ? Teinte.bien : Teinte.attention).stroke(Teinte.carte, lineWidth: 2).frame(width: 12, height: 12).position(x: w * place(v, b, h), y: y)
-            }.frame(height: 14).help("Zone verte : valeurs de référence (\(x.bornes.t)). Point pâle : la fois d'avant.").accessibilityHidden(true)
+                if let a = avant.v.d { Circle().fill(Color.secondary.opacity(0.5)).frame(width: 7, height: 7).position(x: w * place(a, pareil ? avant.bas.d : b, pareil ? avant.haut.d : h), y: y) }
+                Circle().fill(x.etat.d.map { $0 == 0 ? Teinte.bien : Teinte.attention } ?? Color.secondary).stroke(Teinte.carte, lineWidth: 2).frame(width: 12, height: 12).position(x: w * place(v, b, h), y: y)
+            }.frame(height: 14).help("Zone verte : valeurs de référence (\(x.bornes.t)). Point pâle : le résultat d'avant.").accessibilityHidden(true)
         } else { Text("sans référence").font(.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity) }
     }
 }
@@ -378,7 +421,7 @@ private struct FicheVerification: View {
         let id = UUID(), brut: J
         var valeur, bas, haut: String
         init(_ j: J) { brut = j; valeur = Self.ecrit(j.valeur.d); bas = Self.ecrit(j.bas.d); haut = Self.ecrit(j.haut.d) }
-        static func ecrit(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(0...4)).grouping(.never).locale(Locale(identifier: "fr_FR"))) } ?? "" }
+        static func ecrit(_ v: Double?) -> String { v.map { $0.formatted(.number.precision(.fractionLength(0...5)).grouping(.never).locale(Locale(identifier: "fr_FR"))) } ?? "" }
         static func lit(_ s: String) -> Double? { Double(s.filter { !$0.isWhitespace }.replacingOccurrences(of: ",", with: ".")) }
         static func bon(_ s: String, vide: Bool) -> Bool { s.trimmingCharacters(in: .whitespaces).isEmpty ? vide : (lit(s).map { $0 >= 0 && $0.isFinite } ?? false) }
         var bon: Bool { Self.bon(valeur, vide: false) && Self.bon(bas, vide: true) && Self.bon(haut, vide: true) }

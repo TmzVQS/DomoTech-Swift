@@ -30,6 +30,7 @@ struct Analyses: View {
                 if !r.charge.serie.l.isEmpty { CarteCharge(c: r.charge) }
                 if !r.energie.nul { CarteEnergie(e: r.energie) }
             }
+            if !r.conseils.rien.b { ConseilsMesures(c: r.conseils) }
             TitreGroupe("Cette semaine")
             CarteFaits(l: r.faits.l)
             TitreGroupe("Vos habitudes et vos mesures")
