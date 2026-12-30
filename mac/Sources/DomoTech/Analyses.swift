@@ -56,11 +56,18 @@ struct Bilan: Identifiable {
          Bilan(id: "sommeil", nom: "Sommeil", symbole: "bed.double.fill", couleur: Famille.de("sommeil").couleur, d: r.sommeil),
          Bilan(id: "charge", nom: "Charge d'entraînement", symbole: "figure.run", couleur: Teinte.page(.sport), d: r.charge)].filter { !$0.d.nul }
     }
+    var aide: String {
+        switch id {
+        case "recuperation": "Votre corps est-il reposé ? DomoTech compare la variabilité de votre cœur, votre pouls au repos, votre sommeil, votre respiration et votre température à vos 60 derniers jours. 60 est votre journée ordinaire ; au-dessus, vous êtes mieux que d'habitude. « + » veut dire que le signe joue en votre faveur, « − » l'inverse."
+        case "sommeil": "Une note sur vos 7 dernières nuits : surtout la durée, puis la régularité de l'heure du coucher et la part du temps au lit passée à dormir. « Manque sur 7 nuits » additionne ce qui manque pour atteindre 7 heures chaque nuit."
+        default: "Tout l'effort de vos séances des 7 derniers jours, comparé à une semaine habituelle (la moyenne de vos 4 dernières). « × 1 » : comme d'habitude. « × 2 » : deux fois plus. Une séance longue ou à pouls élevé compte davantage. Entre × 0,8 et × 1,3, votre corps est dans ses habitudes."
+        }
+    }
     var teinte: Color { [Teinte.mal, Teinte.attention, Teinte.bien][max(0, min(2, d.teinte.i))] }
     var signe: String { ["exclamationmark.triangle.fill", "minus.circle.fill", "checkmark.circle.fill"][max(0, min(2, d.teinte.i))] }
 }
 
-/// Anneau d'un score sur 100 ; la charge est en pourcentage de l'habitude (100 % au milieu).
+/// Anneau d'un score sur 100 ; la charge est un nombre de fois l'habitude (« × 1 » au milieu).
 struct Jauge: View {
     let b: Bilan
     var taille: CGFloat = 84
@@ -70,7 +77,7 @@ struct Jauge: View {
         ZStack {
             Circle().trim(from: 0, to: 0.75).stroke(b.teinte.opacity(0.18), style: StrokeStyle(lineWidth: taille / 9, lineCap: .round)).rotationEffect(.degrees(135))
             if v != nil { Circle().trim(from: 0, to: 0.75 * min(1, max(0.01, part))).stroke(b.teinte, style: StrokeStyle(lineWidth: taille / 9, lineCap: .round)).rotationEffect(.degrees(135)) }
-            Text(v.map { nombre($0) + (b.id == "charge" ? " %" : "") } ?? "–").font(.system(size: taille * (b.id == "charge" ? 0.23 : 0.33), weight: .semibold, design: .rounded)).monospacedDigit()
+            Text(v.map { b.id == "charge" ? "× \(nombre($0 / 100, 1))" : nombre($0) } ?? "–").font(.system(size: taille * (b.id == "charge" ? 0.26 : 0.33), weight: .semibold, design: .rounded)).monospacedDigit()
         }.frame(width: taille, height: taille).padding(taille / 18).accessibilityHidden(true)
     }
 }
@@ -78,7 +85,7 @@ struct Jauge: View {
 struct CarteBilan: View {
     let b: Bilan
     var body: some View {
-        Carte(titre: b.nom, symbole: b.symbole, couleur: b.couleur) {
+        Carte(titre: b.nom, symbole: b.symbole, couleur: b.couleur, aide: b.aide) {
             HStack(spacing: 16) {
                 Jauge(b: b)
                 VStack(alignment: .leading, spacing: 4) {
@@ -108,27 +115,50 @@ struct CarteBilan: View {
 struct CarteCharge: View {
     let c: J
     @State private var vu: Date?
+    @State private var ouvert = false
+    private func seance(_ s: J) -> some View {
+        let d = s["doublons"].textes
+        return HStack(spacing: 10) {
+            Image(systemName: SportUI.symbole(s.sport.t)).foregroundStyle(Teinte.page(.sport)).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(s.nom.t).fontWeight(.medium)
+                Text([s.debut.dt.map { "\(Jour.court($0)) à \(Jour.ecrit($0, "HH:mm"))".maj }, s.source.t.isEmpty ? nil : s.source.t, d.isEmpty ? nil : "aussi dans \(d.joined(separator: ", ")), compté une fois", s.fcMoy.d == nil ? "sans pouls : effort estimé" : "pouls moyen \(nombre(s.fcMoy.n))"].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Text(s.duree.t).foregroundStyle(.secondary)
+            Text("\(nombre(s.points.n)) points").fontWeight(.medium).frame(width: 82, alignment: .trailing)
+        }.font(.callout).monospacedDigit().padding(.vertical, 6)
+    }
     var body: some View {
         let l = c.serie.l
         let survole = vu.flatMap { v in l.first { $0.date.dt.map { Jour.cal.isDate($0, inSameDayAs: v) } ?? false } }
-        Carte(titre: "Charge sur 3 mois", symbole: "chart.line.uptrend.xyaxis", couleur: Teinte.page(.sport), note: "durée × intensité au pouls") {
+        Carte(titre: "Votre effort sur 3 mois", symbole: "chart.line.uptrend.xyaxis", couleur: Teinte.page(.sport), aide: "La ligne est l'effort de vos 7 derniers jours, en points : plus la séance est longue et le pouls haut, plus elle rapporte. La bande grise est ce à quoi votre corps est habitué. Au-dessus, vous en faites plus que d'habitude ; en dessous, moins.") {
             Chart {
                 ForEach(Array(l.enumerated()), id: \.offset) { _, x in
-                    AreaMark(x: .value("Jour", x.date.dt ?? .now), yStart: .value("Bas", x.habitude.n * 0.8), yEnd: .value("Haut", x.habitude.n * 1.3)).foregroundStyle(by: .value("Série", "Zone équilibrée"))
+                    AreaMark(x: .value("Jour", x.date.dt ?? .now), yStart: .value("Bas", x.habitude.n * 0.8), yEnd: .value("Haut", x.habitude.n * 1.3)).foregroundStyle(by: .value("Série", "Votre habitude"))
                 }
                 ForEach(Array(l.enumerated()), id: \.offset) { _, x in
                     LineMark(x: .value("Jour", x.date.dt ?? .now), y: .value("Charge", x.semaine.n)).foregroundStyle(by: .value("Série", "7 derniers jours")).lineStyle(StrokeStyle(lineWidth: 2)).interpolationMethod(.monotone)
                 }
                 if let s = survole {
                     RuleMark(x: .value("Jour", s.date.dt ?? .now)).foregroundStyle(Color.secondary.opacity(0.4)).annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        Bulle(titre: Jour.ecrit(s.date.dt ?? .now, "EEEE d MMMM").maj, lignes: ["7 jours : \(nombre(s.semaine.n))", "Équilibre : \(nombre(s.habitude.n * 0.8)) à \(nombre(s.habitude.n * 1.3))"])
+                        Bulle(titre: Jour.ecrit(s.date.dt ?? .now, "EEEE d MMMM").maj, lignes: ["Ces 7 jours : \(nombre(s.semaine.n)) points", "Votre habitude : \(nombre(s.habitude.n * 0.8)) à \(nombre(s.habitude.n * 1.3))"])
                     }
                 }
             }
-            .chartForegroundStyleScale(["7 derniers jours": Teinte.page(.sport), "Zone équilibrée": Color.secondary.opacity(0.18)])
+            .chartForegroundStyleScale(["7 derniers jours": Teinte.page(.sport), "Votre habitude": Color.secondary.opacity(0.18)])
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisGridLine().foregroundStyle(Teinte.trait); AxisValueLabel() } }
             .chartXAxis { AxisMarks(values: .stride(by: .month)) { AxisGridLine().foregroundStyle(Teinte.trait); AxisValueLabel(format: .dateTime.month(.abbreviated)) } }
             .modifier(Survol(date: $vu)).frame(height: 180)
+            if !c.detail.l.isEmpty {
+                DisclosureGroup("Séances comptées ces 7 jours (\(c.detail.l.count))", isExpanded: $ouvert) {
+                    VStack(spacing: 0) { ForEach(Array(c.detail.l.enumerated()), id: \.offset) { i, s in if i > 0 { Divider() }; seance(s) } }.padding(.top, 6)
+                    Text("Une séance vous semble fausse ? Corrigez-la ou supprimez-la dans l'app Forme ou Santé de l'iPhone, puis envoyez de nouveau. La même séance notée par plusieurs applis ne compte qu'une fois.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                }
+                #if DEBUG
+                .onAppear { if Essai.lit("DETAIL") != nil { ouvert = true } }
+                #endif
+            }
         }
     }
 }

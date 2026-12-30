@@ -135,6 +135,9 @@ enum Fenetre {
             f.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
             f.title = "DomoTech"
             f.toolbarStyle = .unified
+            // La lumière de la page passe sous la barre, sans bande ni trait
+            f.titlebarAppearsTransparent = true
+            f.titlebarSeparatorStyle = .none
             f.minSize = NSSize(width: 780, height: 560)
             f.setContentSize(NSSize(width: 1180, height: 780))
             f.center()
@@ -263,7 +266,7 @@ struct Racine: View {
                 case .relier: Relier()
                 }
             }
-            .background(Teinte.fond)
+            .background { FondPage(couleur: Teinte.page(m.page)) }
             .toolbar { BoutonBarre() }
             .toolbar { ToolbarItem(placement: .primaryAction) { if !m.etat.sante.iphone.nul && [.accueil, .analyses, .sante, .sport, .repas].contains(m.page) { BoutonDemande() } } }
         }

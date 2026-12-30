@@ -43,82 +43,205 @@ pub fn faits_sang(p: &Value, causes: bool) -> String {
     t
 }
 
-/// Sujets d'une question : (mots cherchés, mesures, partie du bilan). Un petit modèle répond mieux avec peu de faits, tous utiles.
-const SUJETS: &[(&[&str], &[&str], &str)] = &[
-    (&["sommeil", "dor", "nuit", "couch", "reveil", "fatigu"], &["sleep_total", "sleep_deep", "sleep_rem", "sleep_awake"], "sommeil"),
-    (&["boug", "marche", "pas ", "activ", "sport", "seance", "entrain", "cour", "velo", "exercice", "bouge"], &["steps", "distance", "active_min", "active_kcal", "vo2max"], "charge"),
-    (&["coeur", "cardia", "pouls", "tension", "vfc", "recup", "forme", "stress", "fatigu"], &["hr_resting", "hrv_sdnn", "hrv", "systolic", "diastolic", "spo2", "vo2max"], "recuperation"),
-    (&["mang", "repas", "aliment", "calorie", "protein", "sucre", "nutri", "fibre", "glucide", "lipide", "maigr", "poids", "gross", "graisse"], &["energy_in", "protein", "carbs", "fat", "fiber", "sugar", "weight", "fat_ratio"], ""),
-];
-const MOTS_SANG: &[&str] = &["sang", "analyse", "labo", "cholesterol", "ferritine", "vitamine", "glycemie", "globule", "hemoglobine", "thyroide", "foie", "rein"];
+/// Un sujet de question : mots cherchés, mesures (la principale d'abord), partie du bilan, conseils généraux reconnus.
+struct Sujet { mots: &'static [&'static str], mesures: &'static [&'static str], bilan: &'static str, conseils: &'static str }
 
-/// Les faits utiles à cette question ; un résumé de tout si elle ne vise aucun sujet. Les jugements sont déjà faits : l'IA les répète.
-pub fn faits(v: &Vue, bilan: &Value, prises: &[sang::Prise], auj: NaiveDate, question: &str) -> String {
-    let q = format!("{} ", sang::lecture::plat(question).replace('œ', "oe"));
-    let a = |l: &[&str]| l.iter().any(|m| q.contains(m));
-    let sujets: Vec<_> = SUJETS.iter().filter(|s| a(s.0)).collect();
-    let du_sang = a(MOTS_SANG);
-    let general = sujets.is_empty() && !du_sang;
-    let veut = |c: &str| if general { ["sleep_total", "hr_resting", "systolic", "diastolic", "weight", "steps", "active_min", "energy_in"].contains(&c) } else { sujets.iter().any(|s| s.1.contains(&c)) };
-    let mut t = format!("Aujourd'hui : {}.\n", date(&serde_json::json!(auj)));
-    let m = tableau::mesures(v, auj);
-    let vieux = auj - chrono::Days::new(30);
-    let sept = |c: &str| -> Vec<f64> { v.jours.get(c).map(|s| s.range(auj - chrono::Days::new(7)..auj).map(|x| *x.1).collect()).unwrap_or_default() };
-    for x in m.as_array().into_iter().flatten() {
-        let c = x["cle"].as_str().unwrap_or("");
-        if !veut(c) || x["jour"].as_str().and_then(|d| d.parse::<NaiveDate>().ok()).is_none_or(|d| d < vieux) { continue; }
-        let _ = write!(t, "- {} :", x["nom"].as_str().unwrap_or(""));
-        // Un cumul du jour n'est pas fini : seule la moyenne a un sens
-        match x["moyenne"].as_str() {
-            Some(y) => { let _ = write!(t, " {y} {}", if x["cumul"] == true { "par jour, en moyenne sur les 7 derniers jours" } else { "en moyenne sur les 7 derniers jours" }); }
-            None => { let _ = write!(t, " {} le {}", x["texte"].as_str().unwrap_or(""), date(&x["jour"])); }
+const SUJETS: &[Sujet] = &[
+    Sujet { mots: &[" sommeil", " dor", " nuit", " couch", " reveil", " fatigu", " insomni", " sieste"], mesures: &["sleep_total", "sleep_deep", "sleep_rem", "sleep_awake"], bilan: "sommeil",
+        conseils: "se lever à la même heure tous les jours, même le week-end ; éviter le café, le thé et les sodas à partir du début d'après-midi ; laisser les écrans une heure avant le coucher ; garder une chambre fraîche, sombre et calme ; voir la lumière du jour le matin" },
+    Sujet { mots: &[" boug", " march", " pas ", " activ", " sport", " seance", " entrain", " cour", " velo", " exercice", " muscl", " distance", " km "], mesures: &["steps", "active_min", "distance", "active_kcal"], bilan: "charge",
+        conseils: "marcher un peu après chaque repas ; prendre les escaliers ; se lever souvent quand on travaille assis ; réserver des jours fixes pour le sport ; augmenter petit à petit ; ajouter du renforcement musculaire" },
+    Sujet { mots: &[" coeur", " cardia", " pouls", " tension", " vfc", " recup", " forme ", " stress", " fatigu", " repos"], mesures: &["hr_resting", "hrv_sdnn", "hrv", "systolic", "diastolic"], bilan: "recuperation",
+        conseils: "bouger régulièrement ; dormir assez ; saler moins ; ne pas fumer et limiter l'alcool ; garder un jour plus calme après une grosse séance" },
+    Sujet { mots: &[" mang", " repas", " aliment", " calori", " protein", " sucre", " nutri", " fibre", " glucide", " lipide", " regime", " faim"], mesures: &["energy_in", "protein", "fiber", "sugar", "carbs", "fat"], bilan: "",
+        conseils: "mettre des légumes à chaque repas ; choisir des céréales complètes et des légumes secs, riches en fibres ; garder les boissons et produits sucrés pour les occasions ; cuisiner plutôt que d'acheter tout prêt ; manger assis et lentement" },
+    Sujet { mots: &[" poids", " maigr", " gross", " graisse", " mincir", " kilo", " peser", " pese "], mesures: &["weight", "fat_ratio", "energy_in", "active_kcal"], bilan: "",
+        conseils: "se peser toujours au même moment et regarder la tendance sur plusieurs semaines ; bouger tous les jours ; mettre des légumes à chaque repas ; dormir assez ; éviter les régimes stricts" },
+];
+const MOTS_SANG: &[&str] = &[" sang", " analyses", " labo", " cholesterol", " ferritine", " vitamine", " glycemie", " globule", " hemoglobine", " thyroide", " foie", " rein", " triglyceride", " plaquette"];
+const JOURS: [&str; 7] = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+
+/// Valeur avec un mot après les pas, qui n'ont pas d'unité : « 10 514 » seul ne se comprend pas.
+fn valeur(m: &crate::mesures::M, v: f64) -> String { tableau::texte(m, v) + if m.cle == "steps" { " pas" } else { "" } }
+
+fn jour_court(d: NaiveDate) -> String { use chrono::Datelike; format!("{} {} {}", JOURS[d.weekday().num_days_from_monday() as usize], d.day(), MOIS[d.month0() as usize]) }
+
+/// Ce qui va bien et ce qui est à améliorer, jugé ici sur des repères connus ou sur l'habitude de la personne.
+fn points(v: &Vue, bilan: &Value, sang: &Value, auj: NaiveDate) -> (Vec<String>, Vec<String>) {
+    let (mut bien, mut mal) = (vec![], vec![]);
+    let sept = |c: &str| -> Option<Vec<f64>> { let l: Vec<f64> = v.jours.get(c)?.range(auj - chrono::Days::new(7)..auj).map(|x| *x.1).collect(); (l.len() >= 5).then_some(l) };
+    if let (Some(l), Some(m)) = (sept("sleep_total"), crate::mesures::de("sleep_total")) {
+        let moy = l.iter().sum::<f64>() / l.len() as f64;
+        if moy >= 420.0 { bien.push(format!("vous dormez assez : {} par nuit (7 h conseillées)", valeur(m, moy))); } else { mal.push(format!("vous dormez trop peu : {} par nuit, pour 7 h conseillées", valeur(m, moy))); }
+    }
+    if let Some(l) = sept("active_min") {
+        let n = l.iter().sum::<f64>().round();
+        if n >= 150.0 { bien.push(format!("vous bougez assez : {n} minutes actives en 7 jours (150 conseillées)")); } else { mal.push(format!("vous ne bougez pas assez : {n} minutes actives en 7 jours, pour 150 conseillées")); }
+    }
+    let dernier = |c: &str| v.jours.get(c).and_then(|s| s.range(auj - chrono::Days::new(30)..=auj).next_back()).map(|x| x.1.round());
+    if let (Some(h), Some(b)) = (dernier("systolic"), dernier("diastolic")) {
+        if h < 135.0 && b < 85.0 { bien.push(format!("votre dernière tension est normale : {h}/{b}")); } else { mal.push(format!("votre dernière tension est élevée : {h}/{b}, à faire contrôler")); }
+    }
+    for (k, nom) in [("recuperation", "votre récupération"), ("sommeil", "votre sommeil")] {
+        for f in bilan[k]["facteurs"].as_array().into_iter().flatten() {
+            let t = || format!("{nom}, {} : {}", f["nom"].as_str().unwrap_or("").to_lowercase(), f["texte"].as_str().unwrap_or(""));
+            if f["nom"] == "Durée moyenne" { continue; }
+            match f["effet"].as_i64() { Some(1) if k == "recuperation" => bien.push(t() + ", mieux que votre habitude"), Some(-1) if k == "recuperation" => mal.push(t() + ", moins bien que votre habitude"), Some(-1) => mal.push(t()), _ => {} }
         }
+    }
+    for x in sang["lignes"].as_array().into_iter().flatten() {
+        let t = format!("{} dans votre prise de sang : {}", x["nom"].as_str().unwrap_or("").to_lowercase(), x["texte"].as_str().unwrap_or(""));
+        match x["etat"].as_i64() { Some(1) => mal.push(t + ", TROP HAUT, à voir avec votre médecin"), Some(-1) => mal.push(t + ", TROP BAS, à voir avec votre médecin"), _ => {} }
+    }
+    if let Some(n) = sang["mieux"].as_u64().filter(|n| *n > 0) { bien.push(format!("{n} résultat{} de prise de sang en amélioration", if n > 1 { "s" } else { "" })); }
+    (bien, mal)
+}
+
+/// Les faits utiles à cette question, et eux seuls. Le moteur reconnaît ce qui est demandé (un jour, un record, un conseil, une cause,
+/// un bilan), calcule et juge ; l'IA met en phrases. Rien si la question ne porte sur aucune donnée connue.
+/// `avant` : la question précédente, pour une suite comme « Et hier ? ».
+pub fn faits(v: &Vue, bilan: &Value, prises: &[sang::Prise], auj: NaiveDate, question: &str, avant: &str) -> Option<String> {
+    let plat = |t: &str| format!(" {} ", sang::lecture::plat(&t.replace(['œ', 'Œ'], "oe")).split_whitespace().collect::<Vec<_>>().join(" "));
+    let q = plat(question);
+    let a = |t: &str, l: &[&str]| l.iter().any(|m| t.contains(m));
+    // « pas » : des pas, ou une négation (« je ne dors pas bien »)
+    let les_pas = |t: &str| a(t, &[" de pas ", " mes pas ", " les pas ", " combien pas ", " pas par jour "]);
+    let vise = |t: &str| -> Vec<&'static Sujet> { SUJETS.iter().filter(|s| s.mots.iter().any(|m| if *m == " pas " { les_pas(t) } else { t.contains(m) })).collect() };
+    // Une mesure nommée telle quelle : « ma VO₂ max », « mes ronflements »
+    let nommees = |t: &str| -> Vec<&'static str> { v.jours.keys().filter_map(|c| crate::mesures::de(c)).filter(|m| [m.nom, m.court].iter().any(|n| { let n = plat(n); n.len() > 5 && t.contains(&n) })).map(|m| m.cle).collect() };
+    let general = |t: &str| a(t, &[" resum", " bilan", " ca va", " je vais", " en forme", " amelior", " conseil", " sante", " semaine", " quoi de neuf", " chang", " rendez vous", " medecin", " surveill", " progres", " attention", " global", " points", " que faire", " mieux"]);
+    let (mut sujets, mut mesures, mut du_sang) = (vise(&q), nommees(&q), a(&q, MOTS_SANG));
+    if sujets.is_empty() && mesures.is_empty() && !du_sang && !avant.is_empty() && (q.starts_with(" et ") || q.starts_with(" pourquoi") || q.starts_with(" comment ") && q.split_whitespace().count() <= 5 || q.split_whitespace().count() <= 5 && a(&q, &[" hier ", " semaine ", " mois ", " annee ", " aujourd hui ", " cette nuit ", " lundi ", " mardi ", " mercredi ", " jeudi ", " vendredi ", " samedi ", " dimanche "])) {
+        let p = plat(avant);
+        (sujets, mesures, du_sang) = (vise(&p), nommees(&p), a(&p, MOTS_SANG));
+    }
+    let tout = sujets.is_empty() && mesures.is_empty() && !du_sang;
+    if tout && !general(&q) && !general(&plat(avant)) { return None; }
+
+    let conseil = a(&q, &[" comment faire", " comment je peux", " comment puis", " comment mieux", " comment bien", " comment dormir", " comment ameliorer", " comment reduire", " comment baisser", " comment augmenter", " comment perdre", " comment maigrir", " comment avoir", " conseil", " astuce", " amelior", " que faire", " quoi faire", " dois je", " je dois", " devrais", " aide"]);
+    let cause = a(&q, &[" pourquoi", " a cause", " explique", " raison", " fatigu"]);
+    let record = a(&q, &[" meilleur", " le plus", " le moins", " la plus", " la moins", " pire", " record", " quel jour", " quelle nuit", " maximum", " minimum"]);
+    let forme = tout || a(&q, &[" forme ", " fatigu", " ca va"]);
+    let sang = sang::page(prises, None, None);
+    let mut t = format!("Aujourd'hui : {}.\n", jour_court(auj));
+    if forme {
+        let (bien, mal) = points(v, bilan, &sang, auj);
+        if !conseil && !cause { let _ = writeln!(t, "Ce qui va bien : {}.", if bien.is_empty() { "rien de net pour l'instant".into() } else { bien.join(" ; ") }); }
+        let _ = writeln!(t, "À améliorer : {}.", if mal.is_empty() { "rien de net".into() } else { mal.join(" ; ") });
+        if cause { t.push_str("Une cause ne se prouve pas avec ces mesures : dire « peut y contribuer ». Une fatigue qui dure se signale au médecin.\n"); }
+        // Conseils sur ce qui est faible, pas sur tout
+        if conseil && tout { sujets = SUJETS.iter().filter(|s| mal.iter().any(|m| match s.bilan { "sommeil" => m.contains("dorm"), "charge" => m.contains("bouge"), "recuperation" => m.contains("tension") || m.contains("récup"), _ => false })).collect(); }
+    }
+    if tout && !conseil && !cause {
+        let s = &sport::bilan(v, Period::Week, auj, None)["total"];
+        let n = s["seances"].as_u64().unwrap_or(0);
+        if n > 0 { let _ = writeln!(t, "Sport cette semaine : {n} séance{}, {} minutes, {} km.", if n > 1 { "s" } else { "" }, s["minutes"].as_f64().unwrap_or(0.0).round(), entrepot::stats::num(s["km"].as_f64().unwrap_or(0.0), 1)); }
+    }
+
+    // Jour demandé : hier, avant-hier, aujourd'hui, lundi…
+    let cible = if q.contains(" avant hier ") { Some(auj - chrono::Days::new(2)) } else if q.contains(" hier ") { Some(auj - chrono::Days::new(1)) } else if a(&q, &[" aujourd hui ", " cette nuit ", " ce matin "]) { Some(auj) }
+        else { use chrono::Datelike; JOURS.iter().position(|j| q.contains(&format!(" {j} "))).map(|i| { let n = (auj.weekday().num_days_from_monday() as u64 + 7 - i as u64) % 7; auj - chrono::Days::new(if n == 0 { 7 } else { n }) }) };
+    for s in &sujets { for c in s.mesures { if v.jours.contains_key(*c) && !mesures.contains(c) { mesures.push(c); } } }
+    // « Je mange trop ? » : seul le solde répond, les grammes de chaque chose égareraient
+    if a(&q, &[" trop ", " assez "]) && sujets.len() == 1 && sujets[0].mesures[0] == "energy_in" && nommees(&q).is_empty() { mesures.clear(); }
+    let toutes = tableau::mesures(v, auj);
+    let precis = cible.is_some() || record;
+    // Une question précise porte sur la mesure principale de son sujet
+    if precis { let p: Vec<_> = sujets.iter().filter_map(|s| s.mesures.iter().find(|c| v.jours.contains_key(**c)).copied()).collect(); if !p.is_empty() { mesures.retain(|m| p.contains(m) || nommees(&q).contains(m)); } }
+    if !(tout || (conseil || cause) && !sujets.is_empty() && forme) { for c in &mesures {
+        let (Some(m), Some(s)) = (crate::mesures::de(c), v.jours.get(*c)) else { continue };
+        let nuit = m.famille == "sommeil";
+        let dit = |d: NaiveDate| if nuit { format!("nuit du {} au {}", jour_court(d - chrono::Days::new(1)), jour_court(d)) } else { jour_court(d) };
+        if let Some(d) = cible {
+            // « Hier », pour une nuit : celle qui a commencé hier et celle qui s'est finie hier
+            let l: Vec<NaiveDate> = if nuit && d < auj { vec![d, d + chrono::Days::new(1)] } else { vec![d] };
+            for d in l { let _ = match s.get(&d) { Some(x) => writeln!(t, "- {}, {} : {}{}.", m.nom, dit(d), valeur(m, *x), if m.cumul && d == auj { " (la journée n'est pas finie)" } else { "" }), None => writeln!(t, "- {}, {} : pas de mesure.", m.nom, dit(d)) }; }
+            continue;
+        }
+        if record {
+            let n = if a(&q, &[" mois "]) { 30 } else if a(&q, &[" annee ", " record", " jamais"]) { 365 } else { 7 };
+            let fin = if m.cumul { auj - chrono::Days::new(1) } else { auj };
+            let l: Vec<(NaiveDate, f64)> = s.range(fin - chrono::Days::new(n - 1)..=fin).map(|x| (*x.0, *x.1)).collect();
+            if let (Some(h), Some(b)) = (l.iter().max_by(|x, y| x.1.total_cmp(&y.1)), l.iter().min_by(|x, y| x.1.total_cmp(&y.1))) {
+                let _ = writeln!(t, "- {}, sur les {n} derniers jours : le plus, {} avec {} ; le moins, {} avec {}.", m.nom, dit(h.0), valeur(m, h.1), dit(b.0), valeur(m, b.1));
+            }
+            continue;
+        }
+        let Some(x) = toutes.as_array().and_then(|l| l.iter().find(|x| x["cle"] == *c)) else { continue };
+        if x["jour"].as_str().and_then(|d| d.parse::<NaiveDate>().ok()).is_none_or(|d| d < auj - chrono::Days::new(30)) { continue; }
+        let _ = write!(t, "- {} :", m.nom);
+        // Un cumul du jour n'est pas fini : seule la moyenne a un sens
+        match x["moyenne"].as_str() { Some(y) => { let _ = write!(t, " {y}{}, moyenne des 7 derniers jours", if m.cumul { " par jour" } else { "" }); } None => { let _ = write!(t, " {} le {}", x["texte"].as_str().unwrap_or(""), date(&x["jour"])); } }
         if let Some(e) = x["evolution"].as_f64() {
             let p = (e * 100.0).round();
             if p.abs() < 5.0 { t.push_str(" ; stable par rapport à la semaine d'avant"); }
             else {
                 let _ = write!(t, " ; en {} de {} % par rapport à la semaine d'avant", if p > 0.0 { "hausse" } else { "baisse" }, p.abs());
-                match x["sens"].as_i64().unwrap_or(0) * p as i64 { 0 => {} n if n > 0 => t.push_str(", c'est plutôt bien"), _ => t.push_str(", c'est plutôt moins bien") }
+                match m.sens as i64 * p as i64 { 0 => {} n if n > 0 => t.push_str(", c'est plutôt bien"), _ => t.push_str(", c'est plutôt moins bien") }
             }
         }
         // Repères généraux pour un adulte (OMS, Haute Autorité de santé)
-        let l = sept(c);
+        let l: Vec<f64> = s.range(auj - chrono::Days::new(7)..auj).map(|x| *x.1).collect();
         if l.len() >= 5 {
-            let (somme, moy) = (l.iter().sum::<f64>(), l.iter().sum::<f64>() / l.len() as f64);
-            match c {
-                "sleep_total" => t.push_str(if moy >= 420.0 { " ; c'est assez (7 h conseillées aux adultes)" } else { " ; c'est trop court (7 h conseillées aux adultes)" }),
+            let somme = l.iter().sum::<f64>();
+            match *c {
+                "sleep_total" => t.push_str(if somme / l.len() as f64 >= 420.0 { " ; c'est assez (7 h conseillées aux adultes)" } else { " ; c'est trop court (7 h conseillées aux adultes)" }),
                 "active_min" => { let _ = write!(t, " ; {} minutes en 7 jours, {}", somme.round(), if somme >= 150.0 { "c'est assez (au moins 150 minutes par semaine conseillées)" } else { "ce n'est pas encore assez (au moins 150 minutes par semaine conseillées)" }); }
                 _ => {}
             }
         }
-        if c == "systolic" && let (Some(h), Some(b)) = (v.jours.get("systolic").and_then(|s| s.values().next_back()), v.jours.get("diastolic").and_then(|s| s.values().next_back())) {
+        if *c == "systolic" && let (Some(h), Some(b)) = (s.values().next_back(), v.jours.get("diastolic").and_then(|s| s.values().next_back())) {
             let _ = write!(t, " ; dernière tension {}/{}, {}", h.round(), b.round(), if *h < 135.0 && *b < 85.0 { "normale (sous 135/85 à la maison)" } else { "élevée (135/85 ou plus à la maison), à faire contrôler" });
         }
         t.push_str(".\n");
-    }
-    // Six derniers mois, pour les questions sur la durée
-    if !general { for c in ["sleep_total", "steps", "active_min", "hr_resting", "hrv_sdnn", "weight", "energy_in"] {
-        let (Some(x), Some(s)) = (crate::mesures::de(c).filter(|_| veut(c)), v.jours.get(c)) else { continue };
+    } }
+    // Six derniers mois de la mesure principale, pour les questions sur la durée
+    if !tout && !precis && !conseil && !cause { for c in sujets.iter().filter_map(|s| s.mesures.first()).filter(|c| mesures.contains(c)).chain(if sujets.is_empty() { mesures.first() } else { None }) {
+        let (Some(x), Some(s)) = (crate::mesures::de(c), v.jours.get(*c)) else { continue };
         let mut l = vec![];
         for i in (1..=6u32).rev() {
             use chrono::Datelike;
             let Some(d) = auj.with_day(1).and_then(|d| d.checked_sub_months(chrono::Months::new(i))) else { continue };
             let vals: Vec<f64> = s.range(d..d + chrono::Months::new(1)).map(|x| *x.1).collect();
-            if vals.len() >= if c == "weight" { 2 } else { 10 } { l.push(format!("{} {}", MOIS[d.month0() as usize], tableau::texte(x, vals.iter().sum::<f64>() / vals.len() as f64))); }
+            if vals.len() >= if x.cumul || *c == "sleep_total" { 10 } else { 2 } { l.push(format!("{} {}", MOIS[d.month0() as usize], valeur(x, vals.iter().sum::<f64>() / vals.len() as f64))); }
         }
         if l.len() > 1 { let _ = writeln!(t, "- {}, moyenne de chaque mois : {}.", x.nom, l.join(", ")); }
     } }
-    for (k, nom) in [("recuperation", "Récupération"), ("sommeil", "Bilan du sommeil"), ("charge", "Charge d'entraînement")] {
-        let b = &bilan[k];
-        if (general || sujets.iter().any(|s| s.2 == k)) && let Some(mot) = b["mot"].as_str() { let _ = writeln!(t, "- {nom} : {}. {}", mot.to_lowercase(), b["conseil"].as_str().unwrap_or("")); }
+    if !tout && !precis && !conseil && !(cause && forme) {
+        for (k, nom) in [("recuperation", "Récupération"), ("sommeil", "Bilan du sommeil"), ("charge", "Charge d'entraînement")] {
+            if sujets.iter().any(|s| s.bilan == k) && let Some(mot) = bilan[k]["mot"].as_str() { let _ = writeln!(t, "- {nom} : {}. {}", mot.to_lowercase(), bilan[k]["conseil"].as_str().unwrap_or("")); }
+        }
+        if sujets.iter().any(|s| s.bilan == "charge") { for (p, nom) in [(Period::Week, "cette semaine"), (Period::Month, "ce mois-ci")] {
+            let s = &sport::bilan(v, p, auj, None)["total"];
+            let n = s["seances"].as_u64().unwrap_or(0);
+            if n > 0 { let _ = writeln!(t, "- Sport {nom} : {n} séance{}, {} minutes, {} km.", if n > 1 { "s" } else { "" }, s["minutes"].as_f64().unwrap_or(0.0).round(), entrepot::stats::num(s["km"].as_f64().unwrap_or(0.0), 1)); }
+        } }
     }
-    if general || sujets.iter().any(|s| s.2 == "charge") { for (p, nom) in [(Period::Week, "cette semaine"), (Period::Month, "ce mois-ci")] {
-        let s = &sport::bilan(v, p, auj, None)["total"];
-        let n = s["seances"].as_u64().unwrap_or(0);
-        if n > 0 { let _ = writeln!(t, "- Sport {nom} : {n} séance{}, {} minutes, {} km.", if n > 1 { "s" } else { "" }, s["minutes"].as_f64().unwrap_or(0.0).round(), entrepot::stats::num(s["km"].as_f64().unwrap_or(0.0), 1)); }
+    // « Trop » ou « pas assez » manger se juge au solde et au poids, jamais au nombre de calories seul
+    if !precis && sujets.iter().any(|s| s.mesures[0] == "energy_in") {
+        let e = &bilan["energie"];
+        if let Some(p) = e["proteinesKg"].as_f64() { let _ = writeln!(t, "- Protéines par kilo de poids : {} g par jour ; {} (0,8 g conseillé à un adulte).", entrepot::stats::num(p, 1), if p >= 0.8 { "c'est assez" } else { "ce n'est pas assez" }); }
+        match e["solde"].as_f64() {
+            Some(x) => { let _ = writeln!(t, "- Solde des 4 dernières semaines : vous mangez {}. {}", if x > 200.0 { "plus que vous ne dépensez" } else if x < -200.0 { "moins que vous ne dépensez" } else { "à peu près ce que vous dépensez" }, e["texte"].as_str().unwrap_or("")); }
+            None => t.push_str("- Impossible de dire si c'est trop ou pas assez : il faut au moins 7 jours de repas notés, avec la dépense de la montre.\n"),
+        }
+    }
+    // Ce que ses propres données montrent sur ce sujet
+    if (conseil || cause) && !forme { for l in bilan["liens"].as_array().into_iter().flatten().filter(|l| sujets.iter().any(|s| s.mesures.iter().any(|c| l["b"] == *c))).take(2) {
+        if let (Some(titre), Some(x)) = (l["titre"].as_str(), l["texte"].as_str()) { let _ = writeln!(t, "- Observé chez cette personne ({titre}) : {x}"); }
     } }
-    if general || du_sang { t.push_str(&faits_sang(&sang::page(prises, None, None), du_sang)); }
-    t
+    if conseil { for s in &sujets { let _ = writeln!(t, "CONSEILS GÉNÉRAUX à proposer : {}.", s.conseils); } }
+    if du_sang { t.push_str(&faits_sang(&sang, true)); if conseil { t.push_str("CONSEILS GÉNÉRAUX à proposer : montrer ce bilan au médecin ; noter ses questions ; demander s'il faut refaire l'analyse et quand.\n"); } }
+    // Ce qu'on attend, dit en une ligne : un petit modèle suit mieux une consigne courte et proche de la question
+    t.push_str(match (cible.is_some(), record, conseil, cause) {
+        (true, ..) => "BUT : donner la valeur du jour demandé, en une ou deux phrases complètes.\n",
+        (_, true, ..) => "BUT : dire quel jour ou quelle nuit, avec la valeur et ce qu'elle mesure, puis l'autre extrême. Deux phrases complètes.\n",
+        (_, _, true, _) => "BUT : une phrase sur la situation avec sa valeur, puis une liste à puces de quatre conseils pris dans CONSEILS GÉNÉRAUX, chacun avec quelques mots d'explication. La liste est obligatoire.\n",
+        (_, _, _, true) => "BUT : en trois ou quatre phrases, dire ce qui peut y contribuer d'après « À améliorer », avec les valeurs, sans rien affirmer. Finir par : si cela dure, parlez-en à votre médecin.\n",
+        _ if tout => "BUT : en trois à cinq phrases, la conclusion d'abord, puis ce qui va bien et ce qui est à améliorer, avec les valeurs.\n",
+        _ => "BUT : en trois ou quatre phrases, répondre d'abord à la question, puis donner les deux ou trois valeurs qui le montrent. Ne pas cacher ce qui est trop court, trop haut ou trop bas.\n",
+    });
+    Some(t)
 }
 
 /// Ce que ni l'appli ni l'IA ne peuvent dire. La réponse est écrite ici, sans passer par l'IA, qui pourrait rassurer ou inquiéter à tort.
@@ -174,9 +297,10 @@ pub fn inventes(reponse: &str, faits: &str) -> Vec<String> {
     // Un jugement que le moteur n'a pas fait
     let r = format!(" {} ", sang::lecture::plat(reponse).split_whitespace().collect::<Vec<_>>().join(" "));
     for (mots, preuves) in [
-        (&[" suffisant ", " suffisante ", " bougez assez ", " dormez assez ", " est assez "][..], &["c'est assez"][..]),
+        (&[" suffisant ", " suffisante ", " bougez assez ", " dormez assez ", " est assez ", " sont assez "][..], &["c'est assez"][..]),
         (&[" trop haut", " trop eleve", " est eleve", " sont eleve", " peu eleve"], &["TROP HAUT", "élevée ("]),
         (&[" trop bas", " trop faible"], &["TROP BAS"]),
+        (&[" mangez trop ", " mangez pas trop ", " mangez assez ", " mangez pas assez ", " mangez suffisamment "], &["que vous ne dépensez", "ce que vous dépensez"]),
         (&[" valeur de reference", " valeurs de reference"], &["référence"]),
     ] { if let Some(m) = mots.iter().find(|m| r.contains(**m)) && !preuves.iter().any(|p| faits.contains(p)) { l.push(format!("le jugement « {} »", m.trim())); } }
     l
@@ -193,14 +317,31 @@ mod tests {
         for (c, x) in [("sleep_total", 390.0), ("steps", 9000.0), ("active_min", 30.0), ("systolic", 142.0), ("diastolic", 80.0)] {
             d.iphone.jours.insert(c.into(), (0..20u64).map(|i| (auj - chrono::Days::new(i), x)).collect());
         }
-        let f = |q: &str| faits(&d.vue(), &Value::Null, &[], auj, q);
+        d.iphone.jours.get_mut("steps").unwrap().insert(auj - chrono::Days::new(3), 15000.0);
+        let v = d.vue();
+        let f = |q: &str| faits(&v, &Value::Null, &[], auj, q, "").unwrap_or_else(|| panic!("{q}"));
         let s = f("Comment évolue mon sommeil ?");
         assert!(s.contains("6 h 30") && s.contains("trop court") && !s.contains("Pas :"), "{s}");
         let b = f("Est-ce que je bouge assez ?");
         assert!(b.contains("210 minutes en 7 jours, c'est assez") && !b.contains("sommeil"), "{b}");
         assert!(f("Ma tension ?").contains("142/80, élevée"));
-        let g = f("Résume ma semaine");
-        assert!(g.contains("sommeil") && g.contains("Pas :") && g.contains("Prises de sang : aucune"), "{g}");
+        // Chaque sorte de question a sa matière
+        assert!(f("Quel jour j'ai le plus marché ?").contains("le plus, dimanche 27 décembre avec 15"));
+        let h = f("J'ai dormi combien hier ?");
+        assert!(h.contains("nuit du mardi 29 décembre au mercredi 30 décembre : 6 h 30") && !h.contains("moyenne"), "{h}");
+        assert!(f("Combien de pas lundi ?").contains("lundi 28 décembre"));
+        let c = f("Comment je peux mieux dormir ?");
+        assert!(c.contains("se lever à la même heure") && !c.contains("escaliers"), "{c}");
+        let g = f("Qu'est-ce que je dois améliorer ?");
+        assert!(g.contains("vous dormez trop peu") && g.contains("tension est élevée") && g.contains("se lever à la même heure"), "{g}");
+        assert!(f("Est-ce que ça va ?").contains("vous bougez assez"));
+        assert!(!inventes("Non, vous ne mangez pas trop.", "Protéines : 109 g").is_empty());
+        // « ne… pas » n'est pas un nombre de pas ; une suite reprend le sujet d'avant
+        assert!(!f("Pourquoi je ne dors pas bien ?").contains("Pas"));
+        assert!(faits(&v, &Value::Null, &[], auj, "Et hier ?", "Combien de pas cette semaine ?").unwrap().contains("Pas, mardi 29 décembre"));
+        assert!(faits(&v, &Value::Null, &[], auj, "Raconte-moi une blague", "Comment évolue mon sommeil ?").is_none());
+        assert!(!f("Pourquoi je suis fatigué ?").contains("stable"));
+        assert!(faits(&v, &Value::Null, &[], auj, "Quel temps fera-t-il à Paris ?", "").is_none());
     }
 
     #[test]

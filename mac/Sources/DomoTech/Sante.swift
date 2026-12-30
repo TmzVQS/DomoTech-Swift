@@ -29,7 +29,7 @@ struct Sante: View {
                 case .mesure(let c): PageMesure(cle: c, mesure: toutes.first { $0.cle.t == c } ?? J(), epingles: $epingles)
                 case .nuit: PageNuit()
                 }
-                }.modifier(PageOuverte { if !chemin.isEmpty { chemin.removeLast() } })
+                }.modifier(PageOuverte(couleur: couleur(l)) { if !chemin.isEmpty { chemin.removeLast() } })
             }
         }
         .task(id: m.vSante) {
@@ -43,42 +43,46 @@ struct Sante: View {
         .onChange(of: m.mesureVoulue, initial: true) { _, c in if let c { chemin = [.mesure(c)]; m.mesureVoulue = nil } }
     }
 
+    private func couleur(_ l: Lieu) -> Color {
+        switch l {
+        case .famille(let f): Famille.de(f).couleur
+        case .mesure(let c): Famille.de(toutes.first { $0.cle.t == c }?.famille.t ?? "coeur").couleur
+        case .nuit: Famille.de("sommeil").couleur
+        }
+    }
+
     private var resume: some View {
         Defile {
             Fraicheur()
             if r.anneaux.donnees.b || !r.nuit.nul {
                 Grille(mini: 360) {
                     if r.anneaux.donnees.b { CarteAnneaux(a: r.anneaux) }
-                    if !r.nuit.nul { NavigationLink(value: Lieu.nuit) { CarteNuit(nuit: r.nuit) }.buttonStyle(.plain) }
+                    if !r.nuit.nul { NavigationLink(value: Lieu.nuit) { CarteNuit(nuit: r.nuit) }.buttonStyle(.carte) }
                 }
             }
             HStack(alignment: .firstTextBaseline) {
                 TitreGroupe("Épinglés")
                 Spacer()
-                Button("Modifier") { choisit = true }.buttonStyle(.link)
+                Button("Modifier") { choisit = true }.boutonVerre()
                     .popover(isPresented: $choisit, arrowEdge: .bottom) { ChoixEpingles(mesures: toutes, epingles: $epingles) }
             }
             let l = epingles.split(separator: ",").compactMap { c in toutes.first { $0.cle.t == c } }
             if l.isEmpty { Text("Cliquez sur « Modifier » pour choisir les mesures à garder sous les yeux.").foregroundStyle(.secondary) }
-            else { Grille { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteMesure(x: x) }.buttonStyle(.plain) } } }
+            else { Grille { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteMesure(x: x) }.buttonStyle(.carte) } } }
 
             if !suite.signes.l.isEmpty {
                 TitreGroupe("Signes de la dernière nuit")
-                CarteSignes(l: suite.signes.l)
+                CarteSignes(l: suite.signes.l) { chemin.append(.mesure($0)) }
             }
             if !suite.tendances.l.isEmpty {
                 TitreGroupe("Tendances")
-                Grille(mini: 320) { ForEach(suite.tendances.l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteTendance(x: x) }.buttonStyle(.plain) } }
+                Grille(mini: 320) { ForEach(suite.tendances.l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteTendance(x: x) }.buttonStyle(.carte) } }
             }
             TitreGroupe("Toutes les catégories")
-            Grille(mini: 240) {
+            Grille(mini: 230) {
                 ForEach(Famille.toutes) { f in
-                    let n = toutes.filter { $0.famille.t == f.id }.count
-                    if n > 0 {
-                        NavigationLink(value: Lieu.famille(f.id)) {
-                            Carte { HStack { Image(systemName: f.symbole).foregroundStyle(f.couleur).frame(width: 24); Text(f.nom).fontWeight(.medium); Spacer(); Text("\(n)").foregroundStyle(.secondary); Image(systemName: "chevron.right").foregroundStyle(.tertiary) } }
-                        }.buttonStyle(.plain)
-                    }
+                    let l = toutes.filter { $0.famille.t == f.id }
+                    if !l.isEmpty { NavigationLink(value: Lieu.famille(f.id)) { TuileFamille(f: f, mesures: l) }.buttonStyle(.carte) }
                 }
             }
             Text(pied).font(.caption).foregroundStyle(.secondary).padding(.top, 6)
@@ -106,6 +110,67 @@ struct SansSante: View {
     }
 }
 
+/// Une catégorie, en couleur, avec sa mesure principale.
+struct TuileFamille: View {
+    let f: Famille
+    let mesures: [J]
+    var body: some View {
+        let v = f.essentiel.lazy.compactMap { c in mesures.first { $0.cle.t == c } }.first ?? mesures.first
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: f.symbole).font(.title2.weight(.semibold))
+            Spacer(minLength: 14)
+            Text(f.nom).font(.title3.bold())
+            if let v { Text("\(v.court.t) : \(v.texte.t)").font(.callout.weight(.medium)).lineLimit(1) }
+        }
+        .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
+        .background(alignment: .bottomTrailing) { Image(systemName: f.symbole).font(.system(size: 84, weight: .bold)).foregroundStyle(.white.opacity(0.17)).rotationEffect(.degrees(-10)).offset(x: 14, y: 16) }
+        .background { ZStack { f.couleur; LinearGradient(colors: [.white.opacity(0.10), .black.opacity(0.24)], startPoint: .topLeading, endPoint: .bottomTrailing) } }
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1) }
+        .contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+}
+
+/// En-tête coloré d'une catégorie ou d'une mesure : ce qu'on regarde, en une phrase.
+struct EnTete: View {
+    let titre, symbole, phrase: String
+    let couleur: Color
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: symbole).font(.system(size: 27, weight: .semibold)).foregroundStyle(couleur).frame(width: 62, height: 62).verre(20)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(titre).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                if !phrase.isEmpty { Text(phrase).font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+        }.padding(.bottom, 8)
+    }
+}
+
+/// Une mesure et ce qu'elle veut dire : pages de catégorie.
+struct CarteExpliquee: View {
+    let x: J
+    var body: some View {
+        let f = Famille.de(x.famille.t)
+        // Les deux premières phrases suffisent ici ; la suite est sur la page de la mesure
+        let p = x.info.t.components(separatedBy: ". ").prefix(2).joined(separator: ". "), dit = p.isEmpty || p.hasSuffix(".") ? p : p + "."
+
+        VStack(alignment: .leading, spacing: 10) {
+            HStack { Text(x.nom.t).font(.headline).foregroundStyle(f.couleur).lineLimit(1); Spacer(minLength: 6); Text(x.jour.dt.map(Jour.court) ?? "").font(.caption).foregroundStyle(.secondary); Image(systemName: "chevron.right").imageScale(.small).foregroundStyle(.tertiary) }
+            HStack(alignment: .bottom, spacing: 16) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(x.texte.t).font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit().lineLimit(1)
+                    if let e = x.evolution.d { Evolution(v: e, sens: x.sens.i, contre: "sur 7 jours") } else { Text(" ").font(.caption) }
+                }
+                Spacer(minLength: 8)
+                if x.sparkline.l.count(where: { $0.d != nil }) > 1 { Etincelle(v: x.sparkline.l.map(\.d), barres: x.cumul.b, couleur: f.couleur).frame(minWidth: 40, maxWidth: 118).frame(height: 48) }
+            }
+            if !dit.isEmpty { Text(dit).font(.callout).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true) }
+            Spacer(minLength: 0)
+        }
+        .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).fondCarte().contentShape(Rectangle()).accessibilityElement(children: .combine)
+    }
+}
+
 struct CarteMesure: View {
     let x: J
     var body: some View {
@@ -126,7 +191,7 @@ struct CarteMesure: View {
                 Etincelle(v: x.sparkline.l.map(\.d), barres: x.cumul.b, couleur: f.couleur).frame(width: 74, height: 34)
             }
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).background(Teinte.carte, in: .rect(cornerRadius: 18, style: .continuous))
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).fondCarte()
         .contentShape(Rectangle()).help(x.info.t).accessibilityElement(children: .combine)
     }
 }
@@ -336,32 +401,51 @@ struct BarresSommeil: View {
 
 // ---------- Signes, tendances ----------
 
+/// La dernière nuit contre l'habitude : une ligne par signe, avec une règle qui se lit sans mode d'emploi.
 struct CarteSignes: View {
     let l: [J]
+    let ouvre: (String) -> Void
     var body: some View {
         let hors = l.filter { $0.etat.i != 0 }.count
         Carte {
-            Label(hors == 0 ? "Tout est dans vos valeurs habituelles." : hors == 1 ? "Une valeur sort de vos habitudes." : "\(hors) valeurs sortent de vos habitudes.", systemImage: hors == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(hors == 0 ? Teinte.bien : Teinte.attention).font(.headline)
-            Grille(mini: 150) {
-                ForEach(l, id: \.cle.t) { x in
-                    HStack(spacing: 12) {
-                        // La bande = la fourchette habituelle ; le point = cette nuit
-                        ZStack {
-                            Capsule().fill(Teinte.piste).frame(width: 10, height: 64)
-                            Capsule().fill(Famille.de("vitaux").couleur.opacity(0.25)).frame(width: 10, height: 32)
-                            Circle().fill(x.etat.i == 0 ? Famille.de("vitaux").couleur : Teinte.attention).frame(width: 12, height: 12).overlay { Circle().strokeBorder(Teinte.carte, lineWidth: 2) }.offset(y: -x.position.n * 16)
-                        }.frame(width: 14)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(x.court.t).font(.caption).foregroundStyle(.secondary)
-                            Text(x.texte.t).font(.headline).monospacedDigit()
-                            Text(x.etat.i == 0 ? "habituel" : x.etat.i > 0 ? "plus haut" : "plus bas").font(.caption).foregroundStyle(x.etat.i == 0 ? Color.secondary : Teinte.attention)
-                        }
-                        Spacer(minLength: 0)
-                    }.help("D'habitude : \(x.fourchette.t)").accessibilityElement(children: .combine)
+            Label(hors == 0 ? "Nuit normale : tout est comme d'habitude." : hors == 1 ? "Un signe sort de votre habitude." : "\(hors) signes sortent de votre habitude.", systemImage: hors == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(hors == 0 ? Teinte.bien : Teinte.attention).font(.title3.weight(.semibold))
+            Text(hors == 0 ? "Chaque point est la valeur de cette nuit. La zone colorée est là où il se trouve d'habitude, d'après vos 4 dernières semaines." : "Le point est la valeur de cette nuit, la zone colorée votre habitude. Un écart isolé arrive souvent : effort, repas tardif, alcool, mauvais sommeil ou début de maladie. S'il dure ou si vous vous sentez mal, parlez-en à un médecin.")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 0) {
+                ForEach(Array(l.enumerated()), id: \.offset) { i, x in
+                    if i > 0 { Divider().padding(.leading, 42) }
+                    ligne(x)
                 }
             }
         }
+    }
+    private func ligne(_ x: J) -> some View {
+        let f = Famille.de(x.famille.t), c = x.etat.i == 0 ? f.couleur : Teinte.attention
+        return HStack(spacing: 12) {
+            Button { ouvre(x.cle.t) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: f.symbole).foregroundStyle(f.couleur).frame(width: 30, height: 30).background(f.couleur.opacity(0.14), in: .circle)
+                    VStack(alignment: .leading, spacing: 1) { Text(x.court.t).fontWeight(.medium).lineLimit(1); Text("D'habitude : \(x.fourchette.t)").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }.frame(width: 205, alignment: .leading)
+                    regle(x, f.couleur, c)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(x.texte.t).font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
+                        Text(x.etat.i == 0 ? "comme d'habitude" : x.etat.i > 0 ? "plus haut" : "plus bas").font(.caption).foregroundStyle(x.etat.i == 0 ? Color.secondary : Teinte.attention)
+                    }.frame(width: 112, alignment: .trailing)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityElement(children: .combine)
+            Explique(titre: x.nom.t, texte: x.info.t)
+        }.padding(.vertical, 9)
+    }
+    private func regle(_ x: J, _ zone: Color, _ point: Color) -> some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Teinte.piste).frame(height: 8)
+                Capsule().fill(zone.opacity(0.32)).frame(width: w / 2, height: 8).offset(x: w / 4)
+                Circle().fill(point).frame(width: 16, height: 16).overlay { Circle().strokeBorder(Teinte.carte, lineWidth: 2.5) }.offset(x: (w - 16) * (0.5 + x.position.n / 4))
+            }.frame(maxHeight: .infinity)
+        }.frame(minWidth: 70, maxWidth: .infinity).frame(height: 18)
     }
 }
 
@@ -417,9 +501,17 @@ struct PageFamille: View {
     let nuit: J
     var body: some View {
         Defile {
-            if famille.id == "sommeil", !nuit.nul { NavigationLink(value: Sante.Lieu.nuit) { CarteNuit(nuit: nuit) }.buttonStyle(.plain) }
-            Grille { ForEach(mesures, id: \.cle.t) { x in NavigationLink(value: Sante.Lieu.mesure(x.cle.t)) { CarteMesure(x: x) }.buttonStyle(.plain) } }
+            EnTete(titre: famille.nom, symbole: famille.symbole, phrase: famille.phrase, couleur: famille.couleur)
+            if famille.id == "sommeil", !nuit.nul { NavigationLink(value: Sante.Lieu.nuit) { CarteNuit(nuit: nuit) }.buttonStyle(.carte) }
+            let tete = famille.essentiel.compactMap { c in mesures.first { $0.cle.t == c } }
+            let reste = mesures.filter { x in !famille.essentiel.contains(x.cle.t) }
+            groupe(tete.isEmpty || reste.isEmpty ? nil : "L'essentiel", tete)
+            groupe(tete.isEmpty || reste.isEmpty ? nil : "Pour aller plus loin", reste)
         }.navigationTitle(famille.nom)
+    }
+    @ViewBuilder private func groupe(_ t: String?, _ l: [J]) -> some View {
+        if let t { TitreGroupe(t) }
+        if !l.isEmpty { Grille(mini: 300) { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Sante.Lieu.mesure(x.cle.t)) { CarteExpliquee(x: x) }.buttonStyle(.carte) } } }
     }
 }
 
@@ -433,6 +525,9 @@ struct PageMesure: View {
     @State private var jour = Jour.aujourdhui
     @State private var r = J()
     @State private var tableau = false
+    /// Une seule valeur par jour : la vue « Jour » n'aurait qu'un point, elle n'est pas proposée.
+    @State private var parJour = false
+    private var vue: String { parJour && periode == "jour" ? "semaine" : periode }
 
     /// La tension se lit à deux.
     private var cles: [String] { ["systolic", "diastolic"].contains(cle) ? ["systolic", "diastolic"] : [cle] }
@@ -442,26 +537,27 @@ struct PageMesure: View {
         let f = Famille.de(mesure.famille.t)
         let s = r.series.l
         Defile {
-            Picker("Période", selection: $periode) { ForEach(Self.periodes, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).controlSize(.large).labelsHidden().frame(maxWidth: 380)
+            EnTete(titre: mesure.nom.t, symbole: f.symbole, phrase: mesure.info.t, couleur: f.couleur)
+            Picker("Période", selection: Binding(get: { vue }, set: { periode = $0 })) { ForEach(Self.periodes.filter { !parJour || $0.0 != "jour" }, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented).controlSize(.large).labelsHidden().frame(maxWidth: 380, alignment: .leading)
             Navigation(titre: r.titre.t, dernier: r.dernier.b, bouge: { d in
-                let (u, n): (Calendar.Component, Int) = ["jour": (.day, 1), "semaine": (.day, 7), "mois": (.month, 1), "6mois": (.day, 182)][periode] ?? (.year, 1)
+                let (u, n): (Calendar.Component, Int) = ["jour": (.day, 1), "semaine": (.day, 7), "mois": (.month, 1), "6mois": (.day, 182)][vue] ?? (.year, 1)
                 jour = min(Jour.aujourdhui, Jour.plus(jour, d * n, u))
             }, aujourdhui: { jour = Jour.aujourdhui })
             Carte {
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
                     ForEach(s, id: \.cle.t) { x in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(periode == "jour" && x.cumul.b ? "Total" : s.count > 1 ? x.court.t : "Moyenne").font(.caption).foregroundStyle(.secondary)
+                            Text(vue == "jour" && x.cumul.b ? "Total" : s.count > 1 ? x.court.t : "Moyenne").font(.caption).foregroundStyle(.secondary)
                             Text(x.moyenne.s ?? "Aucune donnée").font(.system(.title, design: .rounded).weight(.semibold)).monospacedDigit()
                         }
                     }
                     if s.count == 1, let e = s[0].evolution.d { Evolution(v: e, sens: s[0].sens.i, contre: "par rapport à avant") }
                     Spacer()
                 }
-                Courbe(r: r, periode: periode, couleur: f.couleur).frame(height: 300)
+                Courbe(r: r, periode: vue, couleur: f.couleur).frame(height: 300)
             }
             Grille(mini: 260) {
-                if let x = s.first, x.jours.i > 0, periode != "jour" {
+                if let x = s.first, x.jours.i > 0, vue != "jour" {
                     Carte(titre: "Sur la période") {
                         if x.cumul.b, let t = x.total.s { LignePaire(nom: "Total", valeur: t) }
                         LignePaire(nom: "Plus haut", valeur: x.max.t)
@@ -469,25 +565,28 @@ struct PageMesure: View {
                         LignePaire(nom: "Jours mesurés", valeur: "\(x.jours.i)")
                     }
                 }
-                Carte(titre: mesure.info.t.isEmpty ? mesure.nom.t : "À propos") {
-                    if !mesure.info.t.isEmpty { Text(mesure.info.t).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                Carte(titre: "Résumé de Santé") {
                     Toggle("Épinglé dans le résumé", isOn: .epingle($epingles, cle))
                 }
             }
             if !(s.first?.points.l.isEmpty ?? true) {
                 DisclosureGroup("Voir les valeurs", isExpanded: $tableau) {
                     ForEach(Array(s.enumerated()), id: \.offset) { _, x in
-                        VStack(spacing: 6) { ForEach(Array(x.points.l.enumerated()), id: \.offset) { _, p in LignePaire(nom: (s.count > 1 ? x.court.t + " · " : "") + Courbe.titre(p, periode), valeur: p.texte.s ?? "\(nombre(p.v.n, x.decimales.i)) \(x.unite.t)") } }.padding(.top, 8)
+                        VStack(spacing: 6) { ForEach(Array(x.points.l.enumerated()), id: \.offset) { _, p in LignePaire(nom: (s.count > 1 ? x.court.t + " · " : "") + Courbe.titre(p, vue), valeur: p.texte.s ?? "\(nombre(p.v.n, x.decimales.i)) \(x.unite.t)") } }.padding(.top, 8)
                     }
                 }
             }
         }
         .navigationTitle(mesure.nom.s ?? "Mesure")
-        .task(id: "\(periode) \(Jour.texte(jour)) \(Modele.ici.vSante)") {
+        .task(id: "\(vue) \(Jour.texte(jour)) \(Modele.ici.vSante)") {
             #if DEBUG
             if let p = Essai.lit("PERIODE") { periode = p }
             #endif
-            if let x = try? await Moteur.appel("sante.courbe", ["cles": cles, "periode": periode, "date": Jour.texte(jour)]), !Task.isCancelled { r = x }
+            if let x = try? await Moteur.appel("sante.courbe", ["cles": cles, "periode": vue, "date": Jour.texte(jour)]), !Task.isCancelled {
+                // Une seule valeur par jour : la journée n'aurait qu'un point, la semaine dit quelque chose
+                if vue == "jour", let l = x.series.l.first?.points.l, l.count == 1, l[0].heure.nul { parJour = true; return }
+                r = x
+            }
         }
     }
 }

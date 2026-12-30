@@ -27,8 +27,8 @@ Faite en SwiftUI pour macOS, avec Liquid Glass sur macOS 26 et plus récent. Les
 
 | | |
 |---|---|
-| ✨ **Résumé et Analyses** | Où tu en es : récupération, sommeil, charge d'entraînement, énergie. Ce qui a changé cette semaine, et ce qui va ensemble dans tes habitudes. Tu es comparé à toi-même, et rien ne s'affiche sans assez de jours. |
-| ❤️ **Santé** | Anneaux, sommeil, cœur, poids, signes vitaux… : chaque mesure par jour, semaine, mois ou année. |
+| ✨ **Résumé et Analyses** | Où tu en es : récupération, sommeil, charge d'entraînement, énergie. Ce qui a changé cette semaine, et ce qui va ensemble dans tes habitudes. Tu es comparé à toi-même, et rien ne s'affiche sans assez de jours. Un « ? » explique chaque note en mots simples. |
+| ❤️ **Santé** | Anneaux, sommeil, cœur, poids, signes vitaux… : chaque mesure par jour, semaine, mois ou année, avec ce qu'elle veut dire. La même séance ou le même repas noté par deux applis ne compte qu'une fois. |
 | 🩸 **Prises de sang** | Range tes comptes rendus (PDF, scan ou photo) dans le dossier « Prises de sang » : l'appli les lit et compare la dernière à celle d'avant, résultat par résultat, selon les valeurs de référence du laboratoire. Une photo est toujours à relire avant d'être ajoutée. |
 | 💬 **Assistant** | Pose tes questions sur tes données, ou demande une explication simple d'une prise de sang. C'est l'IA d'Apple, sur ton Mac, sans Internet. Il faut macOS 26 et Apple Intelligence activé. Elle peut se tromper, et ne remplace pas un médecin. |
 | 🏃 **Sport** | Séances, distances, dénivelé, records et tracés sur une carte. |

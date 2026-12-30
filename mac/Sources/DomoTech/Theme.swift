@@ -45,6 +45,20 @@ enum Teinte {
 struct Famille: Identifiable, Hashable {
     let id, nom, symbole: String
     let couleur: Color
+    /// Ce qu'on y trouve, en une phrase ; et les mesures à regarder d'abord.
+    var phrase: String { Self.textes[id]?.0 ?? "" }
+    var essentiel: [String] { Self.textes[id]?.1 ?? [] }
+    private static let textes: [String: (String, [String])] = [
+        "activite": ("Tout ce que vous bougez dans la journée, même sans faire de sport.", ["steps", "active_min", "active_kcal", "distance"]),
+        "coeur": ("Comment votre cœur se comporte au repos, à l'effort et la nuit.", ["hr_resting", "hrv_sdnn", "systolic", "vo2max"]),
+        "sommeil": ("Combien de temps vous dormez, et de quoi vos nuits sont faites.", ["sleep_total", "sleep_deep", "sleep_rem", "sleep_awake"]),
+        "corps": ("Votre poids et ce qui le compose. Regardez la tendance, pas le chiffre du jour.", ["weight", "fat_ratio", "muscle_mass", "bmi"]),
+        "vitaux": ("Respiration et température : elles bougent peu, et une hausse nette mérite attention.", ["resp_rate", "skin_temp", "body_temp"]),
+        "mobilite": ("Votre façon de marcher : vitesse, équilibre et régularité.", ["walk_speed", "walk_steadiness", "step_length"]),
+        "nutrition": ("Ce que vous mangez et buvez, d'après vos applis de repas.", ["energy_in", "protein", "fiber", "hydration"]),
+        "bienetre": ("Lumière du jour, bruit, humeur et moments de calme.", ["daylight", "mood", "mindful_min", "headphone_noise"]),
+        "cycle": ("Vos règles et les signes notés autour.", ["menstruation", "basal_temp"]),
+    ]
     static let toutes = [
         Famille(id: "activite", nom: "Activité", symbole: "flame.fill", couleur: Teinte.deux(0xe8501a, 0xff7a45)),
         Famille(id: "coeur", nom: "Cœur", symbole: "heart.fill", couleur: Teinte.deux(0xe8274b, 0xff4f6d)),
@@ -61,7 +75,77 @@ struct Famille: Identifiable, Hashable {
 
 // ---------- Briques communes ----------
 
+/// Lumière de la page : sa couleur en haut, qui s'efface vers le bas et passe sous la barre d'outils transparente.
+struct FondPage: View {
+    let couleur: Color
+    @Environment(\.colorScheme) private var mode
+    @Environment(\.accessibilityReduceTransparency) private var sobre
+    var body: some View {
+        ZStack(alignment: .top) {
+            Teinte.fond
+            if !sobre {
+                let f = mode == .dark ? 0.40 : 0.24
+                ZStack {
+                    LinearGradient(stops: [.init(color: couleur.opacity(f), location: 0), .init(color: couleur.opacity(f * 0.38), location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                    RadialGradient(colors: [couleur.voisine(-0.09).opacity(f * 1.1), .clear], center: .init(x: 0.12, y: -0.1), startRadius: 0, endRadius: 620)
+                    RadialGradient(colors: [couleur.voisine(0.08).opacity(f), .clear], center: .init(x: 0.95, y: 0), startRadius: 0, endRadius: 560)
+                }.frame(height: 520).mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+            }
+        }.ignoresSafeArea().accessibilityHidden(true)
+    }
+}
+
+extension Color {
+    /// La même couleur, un peu plus loin sur le cercle des teintes, en clair comme en sombre.
+    func voisine(_ d: CGFloat) -> Color {
+        let n = NSColor(self)
+        return Color(nsColor: NSColor(name: nil) { a in
+            var r = n
+            a.performAsCurrentDrawingAppearance { if let c = n.usingColorSpace(.sRGB) { r = NSColor(hue: (c.hueComponent + d + 1).truncatingRemainder(dividingBy: 1), saturation: c.saturationComponent, brightness: c.brightnessComponent, alpha: 1) } }
+            return r
+        })
+    }
+}
+
+/// Carte cliquable : elle se soulève un peu au survol et s'enfonce au clic.
+struct StyleCarte: ButtonStyle {
+    @State private var survol = false
+    @Environment(\.accessibilityReduceMotion) private var calme
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.scaleEffect(calme ? 1 : configuration.isPressed ? 0.985 : survol ? 1.012 : 1)
+            .shadow(color: .black.opacity(survol ? 0.13 : 0), radius: 14, y: 6)
+            .animation(.snappy(duration: 0.22), value: survol).animation(.snappy(duration: 0.15), value: configuration.isPressed)
+            .onHover { survol = $0 }
+    }
+}
+extension ButtonStyle where Self == StyleCarte { static var carte: StyleCarte { StyleCarte() } }
+
+/// « ? » : une explication en français courant, à côté de ce qu'elle explique.
+struct Explique: View {
+    let titre, texte: String
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert = true } label: { Image(systemName: "questionmark.circle").foregroundStyle(.secondary) }.buttonStyle(.plain).help("Qu'est-ce que c'est ?").accessibilityLabel("Explication : \(titre)")
+            .popover(isPresented: $ouvert, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 6) { Text(titre).font(.headline); Text(texte).fixedSize(horizontal: false, vertical: true) }.padding(16).frame(width: 330, alignment: .leading)
+            }
+    }
+}
+
 extension View {
+    /// Boutons de la page : en verre à partir de macOS 26.
+    @ViewBuilder func boutonVerre() -> some View { if #available(macOS 26, *) { buttonStyle(.glass) } else { buttonStyle(.bordered) } }
+    /// Barre d'outils sans fond : la page se voit dessous, avec un fondu doux.
+    @ViewBuilder func barreLegere() -> some View {
+        if #available(macOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top).toolbarBackgroundVisibility(.hidden, for: .windowToolbar) }
+        else if #available(macOS 15, *) { toolbarBackgroundVisibility(.hidden, for: .windowToolbar) }
+        else { self }
+    }
+    /// Fond d'une carte, avec un fin reflet sur le bord.
+    func fondCarte(_ rayon: CGFloat = 22) -> some View {
+        background(Teinte.carte.opacity(0.86), in: .rect(cornerRadius: rayon, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: rayon, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).blendMode(.plusLighter).allowsHitTesting(false) }
+    }
     /// Ce qui flotte au-dessus de la page : verre de macOS 26 et plus récent, matière translucide avant.
     @ViewBuilder func verre(_ rayon: CGFloat) -> some View {
         if #available(macOS 26, *) { glassEffect(.regular, in: .rect(cornerRadius: rayon)) }
@@ -76,9 +160,10 @@ extension Font {
 
 /// Page ouverte depuis une autre : retour, dans la barre d'outils.
 struct PageOuverte: ViewModifier {
+    var couleur: Color = Teinte.page(Modele.ici.page)
     let retour: () -> Void
     func body(content: Content) -> some View {
-        content.frame(maxWidth: .infinity, maxHeight: .infinity).background(Teinte.fond).navigationBarBackButtonHidden().toolbar {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity).background { FondPage(couleur: couleur) }.navigationBarBackButtonHidden().toolbar {
             BoutonBarre()
             ToolbarItem(placement: .navigation) { Button(action: retour) { Label("Retour", systemImage: "chevron.backward") }.keyboardShortcut("[").help("Revenir (⌘[)") }
         }
@@ -108,6 +193,8 @@ struct Carte<C: View>: View {
     var symbole: String?
     var couleur: Color = .accentColor
     var note: String?
+    /// Explication ouverte par le « ? » de l'en-tête.
+    var aide: String?
     @ViewBuilder var contenu: C
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -115,6 +202,7 @@ struct Carte<C: View>: View {
                 HStack(spacing: 6) {
                     if let symbole { Image(systemName: symbole).foregroundStyle(couleur) }
                     Text(titre).font(.headline).lineLimit(1)
+                    if let aide { Explique(titre: titre, texte: aide) }
                     Spacer(minLength: 8)
                     if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 }
@@ -122,7 +210,7 @@ struct Carte<C: View>: View {
             contenu
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Teinte.carte, in: .rect(cornerRadius: 18, style: .continuous))
+        .fondCarte()
     }
 }
 
@@ -135,7 +223,7 @@ struct Defile<C: View>: View {
                 contenu
             }
                 .padding(20).frame(maxWidth: 1280).frame(maxWidth: .infinity)
-        }
+        }.barreLegere()
     }
 }
 
@@ -190,7 +278,7 @@ struct Navigation: View {
             Button { bouge(-1) } label: { Image(systemName: "chevron.left") }.buttonBorderShape(.circle).help("Avant").accessibilityLabel("Période d'avant")
             if let aujourdhui { Button("Aujourd'hui", action: aujourdhui).buttonBorderShape(.capsule).keyboardShortcut("t").help("Revenir à aujourd'hui (⌘T)") }
             Button { bouge(1) } label: { Image(systemName: "chevron.right") }.buttonBorderShape(.circle).disabled(dernier).help("Après").accessibilityLabel("Période d'après")
-        }.controlSize(.large)
+        }.controlSize(.large).boutonVerre()
     }
 }
 

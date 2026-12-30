@@ -51,6 +51,8 @@ pub struct Seance {
     pub extras: BTreeMap<String, f64>,
     /// Nom de son tracé GPS, s'il y en a un.
     pub trace: Option<String>,
+    /// Autres enregistrements de la même séance (applis, appareils), réunis ici : ils ne comptent pas.
+    pub doublons: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -151,7 +153,9 @@ impl Donnees {
         nuits.extend(self.iphone.nuits.clone());
         let mut seances = fusionne(self.iphone.seances.values().chain(self.ancien.seances.values()));
         seances.sort_by_key(|s| std::cmp::Reverse(s.debut));
-        Vue { jours, heures: self.iphone.heures.clone(), nuits, seances, objectifs: self.objectifs, taille_cm: self.taille_cm, repas: self.iphone.repas.clone() }
+        let mut repas = self.iphone.repas.clone();
+        for (d, l) in &mut repas { sans_doublons(l, *d, &mut jours); }
+        Vue { jours, heures: self.iphone.heures.clone(), nuits, seances, objectifs: self.objectifs, taille_cm: self.taille_cm, repas }
     }
 
     /// Range un envoi : tout l'historique (`depuis` absent), ou seulement les derniers jours.
@@ -194,8 +198,32 @@ impl Donnees {
     }
 }
 
-/// Deux séances qui se chevauchent à moitié au moins n'en font qu'une : la première rencontrée, complétée par l'autre.
+/// Le même aliment noté par deux applis (mêmes calories et mêmes protéines, à moins de 90 minutes) ne compte qu'une fois. Santé
+/// additionne les applis : le total du jour est corrigé quand il contient bien les deux.
+fn sans_doublons(l: &mut Vec<Aliment>, jour: NaiveDate, jours: &mut BTreeMap<String, BTreeMap<NaiveDate, f64>>) {
+    if l.windows(2).all(|w| w[0].source == w[1].source) { return; }
+    let (mut gardes, mut en_trop): (Vec<Aliment>, Vec<Aliment>) = (vec![], vec![]);
+    let mut pris: Vec<bool> = vec![];
+    for a in l.iter() {
+        let proche = |x: f64, y: f64| (x - y).abs() <= 1.0f64.max(x.abs() * 0.01);
+        let meme = gardes.iter().enumerate().position(|(i, g)| !pris[i] && g.source != a.source && a.kcal >= 20.0 && g.minute.abs_diff(a.minute) <= 90 && proche(g.kcal, a.kcal) && proche(g.proteines, a.proteines));
+        match meme { Some(i) => { pris[i] = true; en_trop.push(a.clone()); } None => { gardes.push(a.clone()); pris.push(false); } }
+    }
+    if en_trop.is_empty() { return; }
+    type Lit = fn(&Aliment) -> f64;
+    let champs: [(&str, Lit); 6] = [("energy_in", |a| a.kcal), ("protein", |a| a.proteines), ("carbs", |a| a.glucides), ("fat", |a| a.lipides), ("fiber", |a| a.fibres), ("sugar", |a| a.sucres)];
+    for (cle, f) in champs {
+        let (tout, trop) = (l.iter().map(f).sum::<f64>(), en_trop.iter().map(f).sum::<f64>());
+        if let Some(t) = jours.get_mut(cle).and_then(|s| s.get_mut(&jour)) && trop > 0.0 && *t >= tout * 0.97 { *t -= trop; }
+    }
+    *l = gardes;
+}
+
+/// Deux séances qui se chevauchent à moitié au moins n'en font qu'une, complétée par l'autre. Celle qui a le pouls passe d'abord (la
+/// montre), puis la plus longue : une séance oubliée en marche sur le téléphone ne prend pas le pouls d'un effort plus court.
 fn fusionne<'a>(liste: impl Iterator<Item = &'a Seance>) -> Vec<Seance> {
+    let mut liste: Vec<&Seance> = liste.collect();
+    liste.sort_by_key(|s| (s.fc_moy.is_none(), std::cmp::Reverse(s.fin - s.debut)));
     let mut gardees: Vec<Seance> = vec![];
     // Par jour, pour ne comparer que des séances proches
     let mut par_jour: HashMap<i64, Vec<usize>> = HashMap::new();
@@ -217,6 +245,7 @@ fn fusionne<'a>(liste: impl Iterator<Item = &'a Seance>) -> Vec<Seance> {
                 k.fc_moy = k.fc_moy.or(s.fc_moy);
                 k.fc_max = k.fc_max.or(s.fc_max);
                 k.trace = k.trace.take().or_else(|| s.trace.clone());
+                k.doublons.push(if s.source.is_empty() { "autre appli".into() } else { s.source.clone() });
                 for (c, v) in &s.extras { k.extras.entry(c.clone()).or_insert(*v); }
             }
             None => {
@@ -382,7 +411,7 @@ impl Coffre {
                 let extra: Option<String> = r.get(11)?;
                 Ok((r.get::<_, Option<String>>(10)?, Seance {
                     id: r.get(0)?, sport: r.get(1)?, debut: r.get(2)?, fin: r.get(3)?, distance: r.get(4)?, kcal: r.get(5)?, fc_moy: r.get(6)?, fc_max: r.get(7)?,
-                    titre: r.get::<_, Option<String>>(8)?.unwrap_or_default(), denivele: r.get(9)?, source: r.get(12)?, trace: None,
+                    titre: r.get::<_, Option<String>>(8)?.unwrap_or_default(), denivele: r.get(9)?, source: r.get(12)?, trace: None, doublons: vec![],
                     extras: extra.unwrap_or_default().split(';').filter_map(|p| p.split_once('=').and_then(|(k, v)| Some((k.to_string(), v.parse().ok()?)))).collect(),
                 }))
             })?;
@@ -487,6 +516,22 @@ mod tests {
     }
 
     /// Une sauvegarde Moni-vie de test : reprise dans l'historique, sans toucher à ce que l'iPhone a envoyé.
+    /// Le même repas noté par deux applis : compté une fois, total du jour corrigé ; deux vrais repas restent.
+    #[test]
+    fn repas_en_double() {
+        let a = |m: u16, src: &str, kcal: f64| Aliment { minute: m, nom: "x".into(), source: src.into(), kcal, proteines: kcal / 20.0, ..Default::default() };
+        let mut d = Donnees::default();
+        let jour = j("2026-12-20");
+        d.iphone.repas.insert(jour, vec![a(480, "A", 400.0), a(490, "B", 401.0), a(720, "A", 600.0), a(730, "A", 600.0), a(1200, "B", 700.0)]);
+        d.iphone.jours.entry("energy_in".into()).or_default().insert(jour, 2701.0);
+        let v = d.vue();
+        assert_eq!(v.repas[&jour].len(), 4);
+        assert_eq!(v.jours["energy_in"][&jour], 2300.0);
+        // Total de Santé qui n'a déjà compté qu'une appli : inchangé
+        d.iphone.jours.get_mut("energy_in").unwrap().insert(jour, 2300.0);
+        assert_eq!(d.vue().jours["energy_in"][&jour], 2300.0);
+    }
+
     #[test]
     fn reprend_moni_vie() {
         let data = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../../bureau/tests/testdata/Moni-vie-2026-12-03_08h30.monivie")).unwrap();

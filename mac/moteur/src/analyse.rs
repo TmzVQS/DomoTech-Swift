@@ -40,7 +40,7 @@ pub fn series(v: &Vue, nutri: Option<&nutrifood::Data>) -> BTreeMap<String, Seri
         }
     }
     let charge = j.entry("charge".into()).or_default();
-    let (repos, max) = (v.jours.get("hr_resting").and_then(|s| moyenne(&s.values().rev().take(30).copied().collect::<Vec<_>>())).unwrap_or(60.0), crate::sport::pouls_max(v));
+    let (repos, max) = pouls(v);
     for s in &v.seances { *charge.entry(quand(s.debut).date_naive()).or_default() += effort(s, repos, max); }
     // Coucher : minutes par rapport à minuit (négatif : avant minuit), rangé au jour du réveil
     for (d, n) in &v.nuits {
@@ -53,6 +53,11 @@ pub fn series(v: &Vue, nutri: Option<&nutrifood::Data>) -> BTreeMap<String, Seri
         if let Some(m) = l.iter().filter(|a| a.kcal >= 100.0).map(|a| a.minute).max().filter(|m| *m >= 17 * 60) { j.entry("diner".into()).or_default().insert(*d, m as f64); }
     }
     j
+}
+
+/// Pouls au repos habituel et pouls maximal vu à l'effort.
+fn pouls(v: &Vue) -> (f64, f64) {
+    (v.jours.get("hr_resting").and_then(|s| moyenne(&s.values().rev().take(30).copied().collect::<Vec<_>>())).unwrap_or(60.0), crate::sport::pouls_max(v))
 }
 
 /// Charge d'une séance (TRIMP de Banister) : durée × intensité au pouls ; sans pouls, une intensité habituelle du sport.
@@ -72,7 +77,7 @@ fn mot(score: f64, mots: [&str; 3]) -> (String, i32) { if score >= 67.0 { (mots[
 
 fn recuperation(j: &BTreeMap<String, Serie>, auj: NaiveDate) -> Value {
     // (mesure, nom, sens, poids) ; 0 : seule une hausse nette compte (fièvre, maladie)
-    let criteres = [(if j.contains_key("hrv_sdnn") { "hrv_sdnn" } else { "hrv" }, "Variabilité cardiaque", 1.0, 0.4), ("hr_resting", "Pouls au repos", -1.0, 0.3), ("sleep_total", "Sommeil", 1.0, 0.2), ("resp_rate", "Respiration", 0.0, 0.05), ("skin_temp", "Température", 0.0, 0.05)];
+    let criteres = [(if j.contains_key("hrv_sdnn") { "hrv_sdnn" } else { "hrv" }, "Variabilité du cœur", 1.0, 0.4), ("hr_resting", "Pouls au repos", -1.0, 0.3), ("sleep_total", "Sommeil", 1.0, 0.2), ("resp_rate", "Respiration", 0.0, 0.05), ("skin_temp", "Température", 0.0, 0.05)];
     let (mut total, mut poids, mut facteurs) = (0.0, 0.0, vec![]);
     for (cle, nom, sens, p) in criteres {
         let (Some(m), Some(s)) = (mesures::de(cle), j.get(cle)) else { continue };
@@ -123,23 +128,30 @@ fn sommeil(j: &BTreeMap<String, Serie>, auj: NaiveDate) -> Value {
     json!({ "score": score, "mot": m, "teinte": t, "conseil": conseil, "facteurs": f })
 }
 
-fn charge(j: &BTreeMap<String, Serie>, auj: NaiveDate) -> Value {
+fn charge(v: &Vue, j: &BTreeMap<String, Serie>, auj: NaiveDate) -> Value {
     let Some(s) = j.get("charge").filter(|s| !s.is_empty()) else { return Value::Null };
     let premier = *s.keys().next().unwrap();
     let somme = |d: NaiveDate, n: u64| plage(s, d - Days::new(n - 1), d).iter().sum::<f64>();
     let (sem, hab) = (somme(auj, 7), somme(auj, 28) / 4.0);
     if (auj - premier).num_days() < 28 || (sem < 1.0 && hab < 1.0) { return Value::Null; }
     let serie: Vec<Value> = (0..90u64).rev().map(|i| auj - Days::new(i)).map(|d| json!({ "date": d, "semaine": somme(d, 7), "habitude": somme(d, 28) / 4.0 })).collect();
+    // Chaque séance comptée, pour vérifier : une séance en double ou oubliée en marche se voit tout de suite
+    let (repos, max) = pouls(v);
+    let recentes = |n: u64| v.seances.iter().filter(move |s| { let d = quand(s.debut).date_naive(); d <= auj && d > auj - Days::new(n) });
+    let temps = |n: u64| recentes(n).map(|s| (s.fin - s.debut).max(0) as f64 / 60_000.0).sum::<f64>();
+    let heures = |m: f64| { let m = m.round() as i64; if m < 60 { format!("{m} min") } else { format!("{} h {:02}", m / 60, m % 60) } };
+    let detail: Vec<Value> = recentes(7).map(|s| { let mut x = crate::sport::resume(s); x["points"] = json!(effort(s, repos, max).round()); x["duree"] = json!(heures((s.fin - s.debut).max(0) as f64 / 60_000.0)); x }).collect();
     let ratio = (hab >= 20.0).then(|| sem / hab);
     let (m, t, conseil) = match ratio {
-        None => ("Légère", 1, "Peu de séances ces quatre dernières semaines."),
-        Some(r) if r < 0.8 => ("En baisse", 1, "Moins que vos quatre dernières semaines : repos, ou reprise à prévoir."),
-        Some(r) if r <= 1.3 => ("Équilibrée", 2, "Dans la continuité de vos quatre dernières semaines."),
-        Some(r) if r <= 1.5 => ("En hausse", 1, "Un peu plus que d'habitude : gardez des jours faciles."),
-        _ => ("Forte hausse", 0, "Nettement plus que d'habitude : augmenter plus doucement est plus prudent."),
+        None => ("Légère", 1, "Peu de sport ces quatre dernières semaines : pas encore de semaine habituelle à laquelle comparer."),
+        Some(r) if r < 0.8 => ("Plus calme", 1, "Vous vous dépensez moins que d'habitude : une semaine de repos, ou l'occasion de reprendre."),
+        Some(r) if r <= 1.3 => ("Comme d'habitude", 2, "Votre corps est habitué à cet effort."),
+        Some(r) if r <= 1.5 => ("Un peu plus", 1, "Un peu plus d'effort que d'habitude : gardez des jours faciles."),
+        _ => ("Beaucoup plus", 0, "Nettement plus d'effort que d'habitude. Ce n'est pas grave en soi, mais prévoyez du repos et augmentez doucement."),
     };
-    json!({ "score": ratio.map(|r| (r * 100.0).round()), "mot": m, "teinte": t, "conseil": conseil, "serie": serie, "facteurs": [
-        json!({ "nom": "7 derniers jours", "texte": num(sem, 0), "effet": 0 }), json!({ "nom": "Semaine habituelle", "texte": num(hab, 0), "effet": 0 })] })
+    json!({ "score": ratio.map(|r| (r * 100.0).round()), "mot": m, "teinte": t, "conseil": conseil, "serie": serie, "points": sem.round(), "pointsHabitude": hab.round(), "detail": detail, "facteurs": [
+        json!({ "nom": "Ces 7 jours", "texte": format!("{} de sport", heures(temps(7))), "effet": 0 }), json!({ "nom": "D'habitude", "texte": format!("{} par semaine", heures(temps(28) / 4.0)), "effet": 0 }),
+        json!({ "nom": "Points d'effort", "texte": format!("{} contre {}", num(sem, 0), num(hab, 0)), "effet": 0 })] })
 }
 
 /// Pente par semaine (droite des moindres carrés).
@@ -358,7 +370,7 @@ fn habitudes(j: &BTreeMap<String, Serie>, auj: NaiveDate) -> Vec<Value> {
 
 pub fn bilan(v: &Vue, nutri: Option<&nutrifood::Data>, auj: NaiveDate) -> Value {
     let j = series(v, nutri);
-    json!({ "recuperation": recuperation(&j, auj), "sommeil": sommeil(&j, auj), "charge": charge(&j, auj), "energie": energie(&j, auj),
+    json!({ "recuperation": recuperation(&j, auj), "sommeil": sommeil(&j, auj), "charge": charge(v, &j, auj), "energie": energie(&j, auj),
         "faits": faits(&j, auj), "liens": liens(&j, auj), "habitudes": habitudes(&j, auj) })
 }
 
@@ -419,7 +431,26 @@ mod tests {
         assert_eq!(sommeil(&j, auj)["mot"], "Bon");
         // Trop peu de jours : rien n'est affiché
         assert!(recuperation(&BTreeMap::from([("hr_resting".to_string(), Serie::from([(auj, 50.0)]))]), auj).is_null());
-        assert!(charge(&j, auj).is_null());
+        assert!(charge(&Vue::default(), &j, auj).is_null());
+    }
+
+    /// La même séance dans trois applis ne compte qu'une fois, avec le pouls de la montre ; et le détail le dit.
+    #[test]
+    fn seance_en_double_comptee_une_fois() {
+        use crate::sante::Donnees;
+        let auj = crate::tableau::aujourdhui();
+        let midi = |d: NaiveDate| d.and_hms_opt(12, 0, 0).unwrap().and_local_timezone(chrono::Local).unwrap().timestamp_millis();
+        let mut d = Donnees::default();
+        let pose = |d: &mut Donnees, n: u64, src: &str, dec: i64, min: i64, fc| { let t = midi(auj - Days::new(n)) + dec * 60_000; let s = Seance { id: format!("{t}{src}"), debut: t, fin: t + min * 60_000, fc_moy: fc, sport: "running".into(), source: src.into(), ..Default::default() }; d.iphone.seances.insert(s.id.clone(), s); };
+        for n in [1, 3, 8, 10, 15, 17, 22, 24, 29] { pose(&mut d, n, "Apple Watch", 0, 40, Some(140.0)); }
+        let seul = bilan(&d.vue(), None, auj)["charge"].clone();
+        pose(&mut d, 1, "Strava", 0, 41, None);
+        pose(&mut d, 1, "Bevel", 1, 120, None);
+        let c = bilan(&d.vue(), None, auj)["charge"].clone();
+        assert_eq!((&c["points"], &c["score"]), (&seul["points"], &seul["score"]));
+        assert_eq!(c["score"], 100.0);
+        assert_eq!((c["detail"].as_array().unwrap().len(), c["detail"][0]["doublons"].as_array().unwrap().len()), (2, 2));
+        assert_eq!(c["facteurs"][0]["texte"], "1 h 20 de sport");
     }
 
     #[test]

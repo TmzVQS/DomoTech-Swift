@@ -592,6 +592,17 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   moteur calcule et juge ; l'IA ne fait que mettre en phrases des faits choisis selon la question. Contrôles dans le code, pas dans la
   consigne : nombre absent des faits, nombre en lettres ou jugement sans preuve → refait une fois, puis écarté ; diagnostic, traitement et
   urgence → réponse écrite d'avance. « Faits utilisés » sous chaque réponse. Conversation gardée en mémoire seulement.
+- **Doublons (2.4.0)** : pas, distances, calories : totaux du jour déjà dédoublonnés par Santé (iPhone et montre). Séances qui se
+  chevauchent : réunies, celle qui a le pouls d'abord ; les autres sources sont citées (`doublons`). Nuits : une minute ne compte qu'une
+  fois par source, puis une seule source par nuit. Repas : même aliment dans deux applis (calories et protéines égales, moins de
+  90 min) compté une fois, total du jour corrigé. Charge : pouls maximal d'au moins 180 tant qu'il y a moins de 10 séances (trop bas,
+  il gonflait l'effort). « Séances comptées ces 7 jours » montre tout ce qui entre dans le calcul.
+- **Mots simples (2.4.0)** : aucun sigle dans les noms (« Variabilité du cœur », pas « VFC SDNN ») ; le nom médical est dans
+  l'explication (`info` de `mesures.rs`). La charge se dit en nombre de fois l'habitude (« × 1,9 »), pas en pourcentage.
+- **Apparence (2.4.0)** : `FondPage` (lumière de la couleur de la page, sous une barre d'outils transparente), `fondCarte`, `StyleCarte`,
+  `TuileFamille`, `EnTete`, `Explique`. Sobre si « Réduire la transparence » ou « Réduire les animations » est activé.
+- **Assistant (2.4.0)** : le moteur reconnaît la demande (un jour, un record, un conseil, une cause, un bilan) et ne donne que les faits
+  utiles, avec une consigne courte juste après la question. La réponse précédente n'est jamais redonnée au modèle : il la recopiait.
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
   Les tests ne doivent jamais lire le vrai trousseau (macOS ouvre une fenêtre et le test attend).

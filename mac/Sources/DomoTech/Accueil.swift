@@ -21,7 +21,7 @@ struct Accueil: View {
             if rien { PremierPas() }
             Fraicheur()
             let bilans = Bilan.lit(analyse)
-            if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.plain) } } }
+            if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.carte) } } }
             if !analyse.faits.l.isEmpty {
                 TitreGroupe("À retenir cette semaine")
                 CarteFaits(l: analyse.faits.l, max: 3)
@@ -29,7 +29,7 @@ struct Accueil: View {
             }
             Grille(mini: 360) {
                 if sante.anneaux.donnees.b { Button { m.page = .sante } label: { CarteAnneaux(a: sante.anneaux).contentShape(Rectangle()) }.buttonStyle(.plain) }
-                if !sante.nuit.nul { Button { m.page = .sante } label: { CarteNuit(nuit: sante.nuit) }.buttonStyle(.plain) }
+                if !sante.nuit.nul { Button { m.page = .sante } label: { CarteNuit(nuit: sante.nuit) }.buttonStyle(.carte) }
                 if !rdv.l.isEmpty { prochains }
                 if let s = sport.seances.l.first {
                     Carte(titre: "Sport ce mois-ci", symbole: "figure.run", couleur: Teinte.page(.sport)) {
@@ -44,21 +44,21 @@ struct Accueil: View {
                             let x = repasSante.moyenne
                             HStack(spacing: 24) { mini("Énergie", "\(nombre(x.kcal.n)) kcal"); mini("Protéines", "\(nombre(x.proteines.n)) g"); mini("Glucides", "\(nombre(x.glucides.n)) g"); mini("Lipides", "\(nombre(x.lipides.n)) g") }
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.carte)
                 } else { resume("Repas cette semaine", "fork.knife", .repas, repas) }
                 if let d = sang.date.dt {
                     Button { m.page = .sang } label: {
                         Carte(titre: "Dernière prise de sang", symbole: "drop.fill", couleur: Teinte.page(.sang), note: Jour.court(d)) {
                             VStack(alignment: .leading, spacing: 3) { Text(sang.bilan.titre.t).font(.title3.weight(.semibold)); Text(sang.bilan.texte.t).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                         }.contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.carte)
                 }
                 resume("Musique cette semaine", "music.note", .musique, musique)
             }
             if !sante.mesures.l.isEmpty {
                 TitreGroupe("Dernières mesures")
                 let cles = (UserDefaults.standard.string(forKey: "epingles") ?? "steps,distance,sleep_total,hr_resting").split(separator: ",").prefix(4)
-                Grille { ForEach(cles.compactMap { c in sante.mesures.l.first { $0.cle.t == c } }, id: \.cle.t) { x in Button { m.mesureVoulue = x.cle.t; m.page = .sante } label: { CarteMesure(x: x) }.buttonStyle(.plain) } }
+                Grille { ForEach(cles.compactMap { c in sante.mesures.l.first { $0.cle.t == c } }, id: \.cle.t) { x in Button { m.mesureVoulue = x.cle.t; m.page = .sante } label: { CarteMesure(x: x) }.buttonStyle(.carte) } }
             }
         }
         .navigationTitle("Résumé")
@@ -90,7 +90,7 @@ struct Accueil: View {
                         Spacer(minLength: 6)
                         Text(o.relatif.t).font(.caption).foregroundStyle(.secondary)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.carte)
             }
         }
     }
@@ -102,7 +102,7 @@ struct Accueil: View {
                     Grille(mini: 110) { ForEach(r.rapport.kpis.l.prefix(3), id: \.label.t) { k in mini(k.label.t, "\(k.value.t) \(k.unit.t)") } }
                     if let x = r.rapport.recap.textes.first { Text(x).font(.callout).foregroundStyle(.secondary).lineLimit(2) }
                 }.contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(.carte)
         }
     }
 }

@@ -25,7 +25,7 @@ enum IA {
 
     static let regles = """
     Tu aides une personne à comprendre ses propres données de santé, dans l'application DomoTech. Réponds en français simple, en la vouvoyant, sans jargon, sans titre et sans tableau.
-    Utilise uniquement les FAITS fournis. Écris les nombres en chiffres, exactement comme dans les faits, avec leur unité. Ne calcule rien, n'invente aucun nombre, aucune date et aucun événement.
+    Utilise uniquement les FAITS fournis. Les CONSEILS GÉNÉRAUX, quand il y en a, en font partie : propose-les. Écris les nombres en chiffres, exactement comme dans les faits, avec leur unité. Ne calcule rien, n'invente aucun nombre, aucune date et aucun événement.
     Les faits disent déjà si un résultat est trop haut, trop bas, trop court, normal, assez ou stable : reprends exactement ces mots, sans les changer. Quand ils ne le disent pas, donne la valeur et son évolution, sans juger.
     Seules les prises de sang ont des valeurs de référence.
     Réponds seulement à la question. Si les faits ne permettent pas d'y répondre, dis-le en une seule phrase, et rien d'autre.
@@ -38,7 +38,7 @@ enum IA {
     }
 
     /// Réponse vérifiée, ou une erreur à montrer.
-    static func repond(_ demande: String, faits: String) async throws -> String {
+    static func repond(_ demande: String, faits: String, deja: [String] = []) async throws -> String {
         #if canImport(FoundationModels)
         if #available(macOS 26, *) {
             var consigne = "FAITS\n\(faits)\n\nDEMANDE\n\(demande)"
@@ -49,7 +49,9 @@ enum IA {
                 catch is CancellationError { throw CancellationError() }
                 catch { throw Erreur("L'IA de ce Mac n'a pas pu répondre à cette demande. Essayez de la formuler autrement.") }
                 let faux = try await Moteur.appel("ia.verifie", ["texte": r, "faits": faits + "\n" + demande]).textes
-                if faux.isEmpty { return propre(r) }
+                let repete = deja.contains(propre(r))
+                if faux.isEmpty, !repete || essai == 1 { return propre(r) }
+                if faux.isEmpty { consigne += "\n\nCette réponse a déjà été donnée à une autre question. Réponds précisément à celle-ci."; continue }
                 consigne += "\n\nAttention : ceci n'est pas dans les faits, ne l'écris pas, et garde tous les nombres en chiffres : \(faux.joined(separator: " ; "))."
             }
             throw Erreur("L'IA a écrit un chiffre ou un jugement qui n'est pas dans vos données : sa réponse n'est pas affichée. Posez la question autrement.")
@@ -120,6 +122,8 @@ final class Conversation {
         guard !q.isEmpty, enCours == nil else { return }
         let avant = l.last { $0.reponse != nil }
         let e = Echange(question: q)
+        // Une réponse déjà donnée à une autre question n'est pas une réponse
+        let deja = l.filter { !$0.fixe && $0.question != q }.compactMap(\.reponse)
         l.append(e)
         enCours = Task {
             defer { enCours = nil }
@@ -129,9 +133,14 @@ final class Conversation {
                     if let i = l.firstIndex(where: { $0.id == e.id }) { l[i].reponse = t; l[i].fixe = true }
                     return
                 }
-                let faits = try await Moteur.appel("ia.faits", ["question": q]).t
-                let suite = avant.map { "(Question précédente : \($0.question)\nRéponse donnée : \($0.reponse!.prefix(600)))\n\n" } ?? ""
-                let r = try await IA.repond(suite + q + "\n(Réponds en 2 à 6 phrases, avec les valeurs utiles.)", faits: faits)
+                // La réponse précédente n'est pas redonnée à l'IA : elle la recopiait. Le moteur retrouve seul le sujet d'une suite (« Et hier ? »).
+                let f = try await Moteur.appel("ia.faits", ["question": q, "avant": avant?.question ?? ""])
+                guard let tout = f.s else {
+                    if let i = l.firstIndex(where: { $0.id == e.id }) { l[i].reponse = "Je ne réponds qu'à partir de vos données : sommeil, activité et sport, cœur et tension, poids, repas et prises de sang. Dites-moi laquelle vous intéresse, par exemple « Comment évolue mon poids ? »."; l[i].fixe = true }
+                    return
+                }
+                let x = tout.components(separatedBy: "BUT : "), faits = x[0]
+                let r = try await IA.repond(q + "\n(Ce qu'il faut faire : \(x.last!.trimmingCharacters(in: .whitespacesAndNewlines)))", faits: faits, deja: deja)
                 if let i = l.firstIndex(where: { $0.id == e.id }) { l[i].reponse = r; l[i].faits = faits }
             } catch { if let i = l.firstIndex(where: { $0.id == e.id }) { if Task.isCancelled { l.remove(at: i) } else { l[i].erreur = error.localizedDescription } } }
         }

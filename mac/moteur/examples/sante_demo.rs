@@ -75,7 +75,7 @@ fn main() -> anyhow::Result<()> {
         let min = if km > 0.0 { km / vit * 60.0 } else { h.entre(38.0, 62.0) };
         let debut = ms(d, h.entre(560.0, 1080.0));
         let id = format!("demo-{i}");
-        let mut s = Seance { id: id.clone(), sport: sport.into(), titre: String::new(), source: "Apple Watch".into(), debut, fin: debut + (min * 60_000.0) as i64, distance: (km > 0.0).then_some(km * 1000.0), kcal: Some(min * 9.0), denivele: None, fc_moy: Some(h.entre(122.0, 152.0)), fc_max: Some(h.entre(164.0, 183.0)), extras: Default::default(), trace: None };
+        let mut s = Seance { doublons: vec![], id: id.clone(), sport: sport.into(), titre: String::new(), source: "Apple Watch".into(), debut, fin: debut + (min * 60_000.0) as i64, distance: (km > 0.0).then_some(km * 1000.0), kcal: Some(min * 9.0), denivele: None, fc_moy: Some(h.entre(122.0, 152.0)), fc_max: Some(h.entre(164.0, 183.0)), extras: Default::default(), trace: None };
         if km > 0.0 && i < 60 {
             // Boucle inventée au bord d'un lac
             let n = (min * 60.0 / 5.0) as usize;

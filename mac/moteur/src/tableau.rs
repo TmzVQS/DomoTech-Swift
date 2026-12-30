@@ -175,7 +175,7 @@ pub fn signes(v: &Vue, auj: NaiveDate) -> Value {
         // Fourchette jamais plus étroite que la précision affichée
         let marge = (2.0 * ecart).max(moy.abs() * 0.01).max(1e-6);
         let etat = if *x > moy + marge { 1 } else if *x < moy - marge { -1 } else { 0 };
-        out.push(json!({ "cle": cle, "nom": m.nom, "court": m.court, "jour": j, "texte": texte(m, *x), "etat": etat, "position": ((x - moy) / marge).clamp(-2.0, 2.0),
+        out.push(json!({ "cle": cle, "nom": m.nom, "court": m.court, "famille": m.famille, "info": m.info, "jour": j, "texte": texte(m, *x), "etat": etat, "position": ((x - moy) / marge).clamp(-2.0, 2.0),
             "fourchette": format!("{} à {}", texte(m, moy - marge), texte(m, moy + marge)) }));
     }
     json!(out)

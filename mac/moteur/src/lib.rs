@@ -292,7 +292,7 @@ fn appel(texte: &str) -> Result<Value> {
         // ---------- IA du Mac : seulement des faits calculés ici ----------
         "ia.faits" => {
             if a["sujet"] == "sang" { json!(ia::faits_sang(&sang::page(&prises()?, jour("date"), jour("avec")), true)) }
-            else { let b = appel(r#"{"m":"analyse"}"#)?; json!(ia::faits(&*vue()?, &b, &prises()?, auj, a["question"].as_str().unwrap_or(""))) }
+            else { let b = appel(r#"{"m":"analyse"}"#)?; json!(ia::faits(&*vue()?, &b, &prises()?, auj, a["question"].as_str().unwrap_or(""), a["avant"].as_str().unwrap_or(""))) }
         }
         "ia.limite" => json!(ia::limite(a["question"].as_str().unwrap_or(""))),
         "ia.verifie" => json!(ia::inventes(a["texte"].as_str().unwrap_or(""), a["faits"].as_str().unwrap_or(""))),

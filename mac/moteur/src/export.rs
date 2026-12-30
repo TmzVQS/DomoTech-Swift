@@ -247,6 +247,8 @@ pub fn lit_xml(xml: &[u8]) -> Result<Lu> {
                     debut: d.timestamp_millis(), fin: fin.timestamp_millis(), distance: f("totalDistance").and_then(dist), kcal: f("totalEnergyBurned"),
                     source: a.get("sourceName").cloned().unwrap_or_default(), ..Default::default()
                 };
+                // Deux applis ont noté la même seconde de départ : les deux sont gardées, et réunies ensuite
+                let s = if lu.jeu.seances.get(&s.id).is_some_and(|x| x.source != s.source) { Seance { id: format!("{}:{}", s.id, s.source), ..s } } else { s };
                 if vide { lu.jeu.seances.insert(s.id.clone(), s); } else { seance = Some(s); }
             }
             b"FileReference" => if let (Some(s), Some(p)) = (&seance, a.get("path").filter(|p| p.ends_with(".gpx"))) {
@@ -293,8 +295,11 @@ pub fn lit_xml(xml: &[u8]) -> Result<Lu> {
     // Sommeil : l'appareil qui a enregistré le plus de sommeil cette nuit-là
     let mut nuits: BTreeMap<NaiveDate, (i64, Vec<(i64, i64, u8)>)> = BTreeMap::new();
     for ((j, _), l) in sommeil {
+        let l = sans_chevauchement(l);
         let dormi: i64 = l.iter().filter(|p| p.2 < 4).map(|p| p.1 - p.0).sum();
-        if dormi > 0 && nuits.get(&j).is_none_or(|n| dormi > n.0) { nuits.insert(j, (dormi, l)); }
+        // À durée proche, l'appareil qui connaît les phases (la montre) vaut mieux qu'une appli qui estime
+        let vaut = if l.iter().any(|p| p.2 < 3) { dormi * 5 / 4 } else { dormi };
+        if dormi > 0 && nuits.get(&j).is_none_or(|n| vaut > n.0) { nuits.insert(j, (vaut, l)); }
     }
     for (j, (_, mut l)) in nuits {
         l.sort();
@@ -311,6 +316,26 @@ pub fn lit_xml(xml: &[u8]) -> Result<Lu> {
         lu.jeu.nuits.insert(j, Nuit { phases: l });
     }
     Ok(lu)
+}
+
+/// Périodes d'une même source qui se chevauchent (deux montres du même nom, synchronisation en double) : chaque minute ne compte
+/// qu'une fois. La plus précise l'emporte : phases, puis éveil, puis « endormi ». « Au lit » reste à part, il recouvre toute la nuit.
+fn sans_chevauchement(mut l: Vec<(i64, i64, u8)>) -> Vec<(i64, i64, u8)> {
+    l.sort_by_key(|p| (match p.2 { 0..=2 => 0, 4 => 1, 3 => 2, _ => 3 }, p.0, p.1));
+    let mut pris: Vec<(i64, i64)> = vec![];
+    let mut lit: Vec<(i64, i64)> = vec![];
+    let mut out = vec![];
+    for (a, b, ph) in l {
+        let occupes = if ph == 5 { &mut lit } else { &mut pris };
+        let mut libres = vec![(a, b)];
+        for (x, y) in occupes.iter() {
+            libres = libres.into_iter().flat_map(|(u, v)| if *y <= u || *x >= v { vec![(u, v)] } else { [(u, *x), (*y, v)].into_iter().filter(|p| p.1 > p.0).collect() }).collect();
+        }
+        occupes.extend(&libres);
+        out.extend(libres.into_iter().map(|(u, v)| (u, v, ph)));
+    }
+    out.sort();
+    out
 }
 
 /// Points d'un tracé GPX (avec le pouls de l'extension Garmin).
@@ -427,6 +452,13 @@ mod tests {
         assert_eq!(lu.jeu.jours["sleep_total"][j], 120.0);
         assert_eq!(lu.jeu.jours["sleep_deep"][j], 70.0);
         assert!((lu.jeu.jours["sleep_efficiency"][j] - 120.0 / 130.0 * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn nuits_en_double() {
+        // Même nuit écrite deux fois, et une période qui déborde
+        assert_eq!(sans_chevauchement(vec![(0, 100, 2), (0, 100, 2), (100, 160, 0)]), vec![(0, 100, 2), (100, 160, 0)]);
+        assert_eq!(sans_chevauchement(vec![(0, 200, 3), (50, 100, 0), (0, 300, 5)]), vec![(0, 50, 3), (0, 300, 5), (50, 100, 0), (100, 200, 3)]);
     }
 
     #[test]

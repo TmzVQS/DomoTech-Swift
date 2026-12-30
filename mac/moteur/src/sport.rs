@@ -28,7 +28,7 @@ pub fn resume(s: &Seance) -> Value {
     json!({
         "id": s.id, "sport": s.sport, "nom": if s.titre.is_empty() { nom_sport(&s.sport) } else { s.titre.clone() }, "genre": nom_sport(&s.sport),
         "debut": s.debut, "minutes": minutes(s), "km": s.distance.map(|d| d / 1000.0), "kcal": s.kcal, "denivele": s.denivele,
-        "fcMoy": s.fc_moy, "fcMax": s.fc_max, "trace": s.trace.is_some(), "source": s.source,
+        "fcMoy": s.fc_moy, "fcMax": s.fc_max, "trace": s.trace.is_some(), "source": s.source, "doublons": s.doublons,
     })
 }
 
@@ -150,7 +150,8 @@ pub fn pouls_max(v: &Vue) -> f64 {
     let mut l: Vec<f64> = v.seances.iter().filter_map(|s| s.fc_max).filter(|f| (100.0..=220.0).contains(f)).collect();
     l.sort_by(|a, b| b.total_cmp(a));
     // La 2e valeur : une seule mesure isolée ne fixe pas toutes les zones
-    l.get(1).or(l.first()).copied().unwrap_or(190.0).max(150.0)
+    // Avec peu de séances, le vrai maximum n'a sans doute pas encore été vu : un maximum trop bas gonflerait tous les efforts
+    l.get(1).or(l.first()).copied().unwrap_or(190.0).max(if l.len() < 10 { 180.0 } else { 160.0 })
 }
 
 pub fn detail(v: &Vue, s: &Seance, pts: &[Point]) -> Value {
