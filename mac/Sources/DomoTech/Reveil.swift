@@ -17,6 +17,8 @@ final class Reveil: NSObject {
     private(set) var probleme: String?
     /// Demande de la personne, pas encore satisfaite.
     private(set) var demande: Date?
+    /// Rien reçu peu après la demande : verrouillé, l'iPhone coupe souvent son Wi-Fi et ne peut même pas le dire.
+    private(set) var sansReponse = false
 
     @ObservationIgnored private var emetteur: CBPeripheralManager?
     @ObservationIgnored private var signal: CBMutableCharacteristic?
@@ -55,10 +57,13 @@ final class Reveil: NSObject {
 
     /// La personne veut des données à jour. Relancé pendant 30 minutes si l'iPhone est verrouillé (Santé y est alors illisible).
     func demandeSante() {
-        demande = Date()
-        dit(.sante)
         relances?.cancel()
+        demande = Date(); sansReponse = false
+        dit(.sante)
         relances = Task {
+            try? await Task.sleep(for: .seconds(20))
+            if Task.isCancelled || demande == nil { return }
+            sansReponse = true
             for _ in 0..<15 {
                 try? await Task.sleep(for: .seconds(120))
                 if Task.isCancelled || demande == nil { return }
@@ -133,7 +138,7 @@ struct Fraicheur: View {
     var body: some View {
         if !m.etat.sante.iphone.nul {
             HStack(spacing: 8) {
-                if m.etat.sante.recoit.b || r.demande != nil { ProgressView().controlSize(.small) }
+                if m.etat.sante.recoit.b || (r.demande != nil && !r.sansReponse) { ProgressView().controlSize(.small) }
                 Text(texte).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -143,6 +148,7 @@ struct Fraicheur: View {
         if m.etat.sante.recoit.b { return "Réception des données de l'iPhone…" }
         if let d = r.demande {
             if let v = m.etat.iphone.verrouille.dt, v > d { return "L'iPhone est verrouillé, et Santé avec lui. Déverrouillez-le : les données arriveront dans les deux minutes." }
+            if r.sansReponse { return "L'iPhone ne répond pas : il est sans doute verrouillé, et Santé avec lui. Déverrouillez-le : les données arriveront dans les deux minutes. Sinon, ouvrez Moni-vie dessus." }
             return "Demandé à l'iPhone…"
         }
         let recu = m.etat.sante.recu.dt.map { "Données de l'iPhone reçues \(Jour.court($0)) à \(Jour.ecrit($0, "HH:mm"))." } ?? "Rien reçu de l'iPhone pour l'instant."
