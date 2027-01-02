@@ -56,8 +56,8 @@ struct Sante: View {
             Fraicheur()
             if r.anneaux.donnees.b || !r.nuit.nul {
                 Grille(mini: 360) {
-                    if r.anneaux.donnees.b { CarteAnneaux(a: r.anneaux) }
-                    if !r.nuit.nul { NavigationLink(value: Lieu.nuit) { CarteNuit(nuit: r.nuit) }.buttonStyle(.carte) }
+                    if r.anneaux.donnees.b { CarteAnneaux(a: r.anneaux).pinceau(.activite) }
+                    if !r.nuit.nul { NavigationLink(value: Lieu.nuit) { CarteNuit(nuit: r.nuit) }.buttonStyle(.carte).pinceau(.sommeil) }
                 }
             }
             HStack(alignment: .firstTextBaseline) {
@@ -71,12 +71,13 @@ struct Sante: View {
             else { Grille { ForEach(l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteMesure(x: x) }.buttonStyle(.carte) } } }
 
             if !suite.signes.l.isEmpty {
-                TitreGroupe("Signes de la dernière nuit")
+                TitreVisuel(titre: "Signes de la dernière nuit", c: .signes)
                 CarteSignes(l: suite.signes.l) { chemin.append(.mesure($0)) }
             }
             if !suite.tendances.l.isEmpty {
-                TitreGroupe("Tendances")
-                Grille(mini: 320) { ForEach(suite.tendances.l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteTendance(x: x) }.buttonStyle(.carte) } }
+                TitreVisuel(titre: "Tendances", c: .tendances)
+                if Visuels.ici.de(.tendances) == "liste" { ListeTendances(l: suite.tendances.l) { chemin.append(.mesure($0)) } }
+                else { Grille(mini: 320) { ForEach(suite.tendances.l, id: \.cle.t) { x in NavigationLink(value: Lieu.mesure(x.cle.t)) { CarteTendance(x: x) }.buttonStyle(.carte) } } }
             }
             TitreGroupe("Toutes les catégories")
             Grille(mini: 230) {
@@ -249,16 +250,24 @@ struct Anneaux: View {
 struct CarteAnneaux: View {
     let a: J
     var body: some View {
-        Carte(titre: "Activité", symbole: "flame.fill", couleur: Teinte.bouger, note: "aujourd'hui") {
-            HStack(spacing: 22) {
-                Anneaux(a: a).frame(width: 128, height: 128)
-                VStack(alignment: .leading, spacing: 10) {
+        Carte(titre: "Activité", symbole: "flame.fill", couleur: Teinte.bouger, note: "aujourd'hui", regle: true) {
+            let v = Visuels.ici.de(.activite)
+            if v == "barres" {
+                VStack(spacing: 14) { ForEach([("Bouger", a.bouger.n, a.butBouger.n, "kcal", Teinte.bouger), ("M'entraîner", a.exercice.n, a.butExercice.n, "min", Teinte.exercice), ("Me lever", a.debout.n, a.butDebout.n, "h", Teinte.debout)], id: \.0) { n, x, but, u, c in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack { Text(n).foregroundStyle(.secondary); Spacer(minLength: 8); Text("\(nombre(x)) / \(nombre(but)) \(u)").fontWeight(.semibold).monospacedDigit() }
+                        BarreVerre(part: x / max(1, but), couleur: c)
+                    }.accessibilityElement(children: .combine)
+                } }
+            } else { HStack(spacing: 22) {
+                if v == "anneaux" { Anneaux(a: a).frame(width: 128, height: 128) }
+                (v == "chiffres" ? AnyLayout(HStackLayout(spacing: 28)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 10))) {
                     ligne("Bouger", a.bouger.n, a.butBouger.n, "kcal", Teinte.bouger)
                     ligne("M'entraîner", a.exercice.n, a.butExercice.n, "min", Teinte.exercice)
                     ligne("Me lever", a.debout.n, a.butDebout.n, "h", Teinte.debout)
                 }
                 Spacer(minLength: 0)
-            }
+            } }
             if !a.connus.b { Text("Objectifs habituels d'Apple : les vôtres arriveront avec l'Apple Watch.").font(.caption).foregroundStyle(.secondary) }
         }
     }
@@ -311,12 +320,15 @@ struct CarteNuit: View {
     var body: some View {
         let b = BoutNuit.lit(nuit)
         let dort = b.filter { ![.eveil, .auLit].contains($0.phase) }.reduce(0) { $0 + $1.minutes }
-        Carte(titre: "Sommeil", symbole: "bed.double.fill", couleur: Famille.de("sommeil").couleur, note: nuit.jour.dt.map { "nuit du \(Jour.ecrit(Jour.plus($0, -1), "d")) au \(Jour.ecrit($0, "d MMMM"))" }) {
+        Carte(titre: "Sommeil", symbole: "bed.double.fill", couleur: Famille.de("sommeil").couleur, note: nuit.jour.dt.map { "nuit du \(Jour.ecrit(Jour.plus($0, -1), "d")) au \(Jour.ecrit($0, "d MMMM"))" }, regle: true) {
             HStack(alignment: .firstTextBaseline) {
                 Text(duree(minutes: dort > 0 ? dort : b.reduce(0) { $0 + $1.minutes })).font(.chiffre)
                 if let a = b.first?.du, let z = b.last?.au { Text("de \(Jour.ecrit(a, "HH:mm")) à \(Jour.ecrit(z, "HH:mm"))").foregroundStyle(.secondary) }
             }
-            Hypnogramme(bouts: b).frame(height: 104)
+            // Sans phases (téléphone seul), seul le déroulé veut dire quelque chose
+            let v = Visuels.ici.de(.sommeil)
+            if phases(b).count < 2 || v == "phases" { Hypnogramme(bouts: b).frame(height: 104) }
+            else if v == "anneau" { NuitAnneau(b: b) } else if v == "bande" { NuitBande(b: b) } else { NuitChiffres(b: b) }
         }.contentShape(Rectangle())
     }
 }
@@ -409,13 +421,19 @@ struct CarteSignes: View {
         Carte {
             Label(hors == 0 ? "Nuit normale : tout est comme d'habitude." : hors == 1 ? "Un signe sort de votre habitude." : "\(hors) signes sortent de votre habitude.", systemImage: hors == 0 ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
                 .foregroundStyle(hors == 0 ? Teinte.bien : Teinte.attention).font(.title3.weight(.semibold))
-            Text(hors == 0 ? "Chaque point est la valeur de cette nuit. La zone colorée est là où il se trouve d'habitude, d'après vos 4 dernières semaines." : "Le point est la valeur de cette nuit, la zone colorée votre habitude. Un écart isolé arrive souvent : effort, repas tardif, alcool, mauvais sommeil ou début de maladie. S'il dure ou si vous vous sentez mal, parlez-en à un médecin.")
+            let v = Visuels.ici.de(.signes), points = ["regles", "colonnes"].contains(v)
+            Text(hors == 0 ? !points ? "Comparé à vos 4 dernières semaines." : "Chaque point est la valeur de cette nuit. La zone colorée est là où il se trouve d'habitude, d'après vos 4 dernières semaines." : (points ? "Le point est la valeur de cette nuit, la zone colorée votre habitude. " : "") + "Un écart isolé arrive souvent : effort, repas tardif, alcool, mauvais sommeil ou début de maladie. S'il dure ou si vous vous sentez mal, parlez-en à un médecin.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 0) {
+            switch v {
+            case "colonnes": SignesColonnes(l: l, ouvre: ouvre)
+            case "tuiles": SignesTuiles(l: l, ouvre: ouvre)
+            case "bref": SignesBref(l: l, ouvre: ouvre)
+            default: VStack(spacing: 0) {
                 ForEach(Array(l.enumerated()), id: \.offset) { i, x in
                     if i > 0 { Divider().padding(.leading, 42) }
                     ligne(x)
                 }
+            }
             }
         }
     }
@@ -501,7 +519,7 @@ struct PageFamille: View {
     var body: some View {
         Defile {
             EnTete(titre: famille.nom, symbole: famille.symbole, phrase: famille.phrase, couleur: famille.couleur)
-            if famille.id == "sommeil", !nuit.nul { NavigationLink(value: Sante.Lieu.nuit) { CarteNuit(nuit: nuit) }.buttonStyle(.carte) }
+            if famille.id == "sommeil", !nuit.nul { NavigationLink(value: Sante.Lieu.nuit) { CarteNuit(nuit: nuit) }.buttonStyle(.carte).pinceau(.sommeil) }
             let tete = famille.essentiel.compactMap { c in mesures.first { $0.cle.t == c } }
             let reste = mesures.filter { x in !famille.essentiel.contains(x.cle.t) }
             groupe(tete.isEmpty || reste.isEmpty ? nil : "L'essentiel", tete)

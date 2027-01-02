@@ -195,6 +195,7 @@ enum FenetreReglages {
                 t.addTabViewItem(i)
             }
             ajoute("Général", "gearshape", ReglagesGeneral())
+            ajoute("Affichage", "paintbrush", ReglagesAffichage())
             ajoute("Calendrier", "calendar", ReglagesCalendrier())
             ajoute("Vie privée", "hand.raised", ReglagesPrives())
             ajoute("Journal", "list.bullet.rectangle", Journal())
@@ -388,6 +389,26 @@ enum Essai {
                 Fenetre.montre()
                 print("rouverte :", Fenetre.fenetre?.isVisible as Any); fflush(stdout)
                 if let t = Delegue.icone?.button?.image?.tiffRepresentation, let f = lit("CAPTURE") { try? t.write(to: URL(fileURLWithPath: f + ".tiff")) }
+            }
+        }
+        // ENTREPOT_CLIC="x,y[,rang]" : un vrai clic dans la fenêtre (depuis le coin en haut à gauche) ; si un menu s'ouvre, écrit ses choix et prend celui du rang donné
+        if let c = lit("CLIC")?.split(separator: ",").compactMap({ Double($0) }), c.count >= 2 {
+            NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { n in
+                MainActor.assumeIsolated {
+                    guard let m = n.object as? NSMenu else { return }
+                    RunLoop.main.add(Timer(timeInterval: 0.4, repeats: false) { _ in MainActor.assumeIsolated {
+                        print("menu", m.items.map { ($0.state == .on ? "✓" : "") + $0.title }); fflush(stdout)
+                        m.cancelTracking(); if c.count > 2 { m.performActionForItem(at: Int(c[2])) }
+                    } }, forMode: .common)
+                }
+            }
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                guard let w = Fenetre.fenetre else { return }
+                let p = NSPoint(x: c[0], y: w.frame.height - c[1]), avant = Modele.ici.page
+                for (i, t) in [NSEvent.EventType.leftMouseDown, .leftMouseUp].enumerated() { if let e = NSEvent.mouseEvent(with: t, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime + Double(i) * 0.05, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) } }
+                try? await Task.sleep(for: .seconds(1.5))
+                print("clic : page", avant, "→", Modele.ici.page, "affichages", CarteVisuelle.allCases.map { Visuels.ici.de($0) }); fflush(stdout)
             }
         }
         guard let f = lit("CAPTURE") else { return }

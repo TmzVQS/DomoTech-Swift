@@ -185,6 +185,8 @@ struct Carte<C: View>: View {
     var note: String?
     /// Explication ouverte par le « ? » de l'en-tête.
     var aide: String?
+    /// Laisse la place du pinceau (`.pinceau(…)`) à droite du titre.
+    var regle = false
     @ViewBuilder var contenu: C
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -195,7 +197,7 @@ struct Carte<C: View>: View {
                     if let aide { Explique(titre: titre, texte: aide) }
                     Spacer(minLength: 8)
                     if let note { Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                }
+                }.padding(.trailing, regle ? 24 : 0)
             }
             contenu
         }

@@ -25,7 +25,7 @@ struct Analyses: View {
                     Text("DomoTech vous compare à votre propre habitude. Il lui faut environ deux semaines de sommeil et de fréquence cardiaque, et un mois de séances pour la charge d'entraînement.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                TitreGroupe("Où vous en êtes")
+                TitreVisuel(titre: "Où vous en êtes", c: .bilans)
                 Grille(mini: 290) { ForEach(bilans) { CarteBilan(b: $0) } }
                 if !r.charge.serie.l.isEmpty { CarteCharge(c: r.charge) }
                 if !r.energie.nul { CarteEnergie(e: r.energie) }
@@ -90,14 +90,16 @@ struct CarteBilan: View {
     let b: Bilan
     var body: some View {
         Carte(titre: b.nom, symbole: b.symbole, couleur: b.couleur, aide: b.aide) {
+            let v = Visuels.ici.de(.bilans)
             HStack(spacing: 16) {
-                Jauge(b: b)
+                if v == "jauges" { Jauge(b: b) }
                 VStack(alignment: .leading, spacing: 4) {
                     Label { Text(b.d.mot.t) } icon: { Image(systemName: b.signe).foregroundStyle(b.teinte.vif) }.font(.title3.weight(.semibold))
                     Text(b.d.conseil.t).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }
+            if v == "barres" { VStack(alignment: .trailing, spacing: 4) { Text(b.chiffre).font(.callout.weight(.medium)).monospacedDigit(); BarreVerre(part: b.part, couleur: b.teinte) } }
             Divider()
             VStack(spacing: 7) {
                 ForEach(b.d.facteurs.l, id: \.nom.t) { f in

@@ -647,3 +647,6 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   dessinée (anneau, barre, point, icône) passe par `.vif`, un très grand chiffre par `.grand`. Ne jamais remplir une forme avec
   `Teinte.attention` seule : elle paraît marron. Le relief est peint, pas fait de `glassEffect`, pour garder un défilement fluide
   (mesuré sur iPhone simulé : même temps de calcul qu'avant).
+- **Affichage au choix (2.10.0, `Visuels.swift`)** : cinq cartes (où vous en êtes, activité, sommeil, dernière nuit, tendances) avec les mêmes
+  présentations que l'iPhone ; choix gardé par appareil. Le pinceau est posé **au-dessus** du bouton de la carte (`.pinceau(…)`), jamais
+  dedans, sinon le clic ouvre la page. Essais : `ENTREPOT_VISUELS="bilans=barres"` (n'écrit rien) et `ENTREPOT_CLIC="x,y,rang"` (vrai clic).

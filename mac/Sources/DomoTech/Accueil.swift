@@ -36,11 +36,11 @@ struct Accueil: View {
             if let t = soin.bien.soutien.s { CarteSoutien(texte: t) }
             if ressenti, !m.etat.sante.vide.b { CarteRessenti(marques: soin.bien.marques.textes).contextMenu { Button("Ne plus proposer ici (toujours dans Bien-être)") { ressenti = false } } }
             let bilans = Bilan.lit(analyse)
-            if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.carte) } } }
+            if !bilans.isEmpty { TitreVisuel(titre: "Où vous en êtes", c: .bilans); BilansEnBref(l: bilans) { m.page = .analyses } }
             TitreGroupe("En bref")
             Grille(mini: 360) {
-                if sante.anneaux.donnees.b { Button { m.page = .sante } label: { CarteAnneaux(a: sante.anneaux).contentShape(Rectangle()) }.buttonStyle(.plain) }
-                if !sante.nuit.nul { Button { m.page = .sante } label: { CarteNuit(nuit: sante.nuit) }.buttonStyle(.carte) }
+                if sante.anneaux.donnees.b { Button { m.page = .sante } label: { CarteAnneaux(a: sante.anneaux).contentShape(Rectangle()) }.buttonStyle(.carte).pinceau(.activite) }
+                if !sante.nuit.nul { Button { m.page = .sante } label: { CarteNuit(nuit: sante.nuit) }.buttonStyle(.carte).pinceau(.sommeil) }
                 if !rdv.l.isEmpty { prochains }
                 if let s = sport.seances.l.first {
                     Carte(titre: "Sport ce mois-ci", symbole: "figure.run", couleur: Teinte.page(.sport)) {
