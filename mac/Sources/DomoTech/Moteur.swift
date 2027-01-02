@@ -136,9 +136,17 @@ func duree(minutes m: Double) -> String { let t = Int(m.rounded()); return t < 6
 // ---------- État de l'appli ----------
 
 enum Page: String, CaseIterable, Hashable {
-    case accueil, calendrier, analyses, forme, assistant, sante, sang, sport, repas, musique, relier
-    var nom: String { ["Résumé", "Calendrier", "Analyses", "Être en forme", "Assistant", "Santé", "Prises de sang", "Sport", "Repas", "Musique", "Relier"][Page.allCases.firstIndex(of: self)!] }
-    var symbole: String { ["square.grid.2x2", "calendar", "chart.xyaxis.line", "target", "sparkles", "heart", "drop", "figure.run", "fork.knife", "music.note", "iphone.gen3"][Page.allCases.firstIndex(of: self)!] }
+    case accueil, calendrier, assistant, bouger, bienetre, forme, sante, analyses, sport, repas, sang, musique, relier
+    private var d: (nom: String, symbole: String) {
+        switch self {
+        case .accueil: ("Aujourd'hui", "sun.max"); case .calendrier: ("Calendrier", "calendar"); case .assistant: ("Assistant", "sparkles")
+        case .bouger: ("Bouger", "figure.walk"); case .bienetre: ("Bien-être", "face.smiling"); case .forme: ("Être en forme", "target")
+        case .sante: ("Santé", "heart"); case .analyses: ("Analyses", "chart.xyaxis.line"); case .sport: ("Sport", "figure.run"); case .repas: ("Repas", "fork.knife"); case .sang: ("Prises de sang", "drop")
+        case .musique: ("Musique", "music.note"); case .relier: ("Relier", "iphone.gen3")
+        }
+    }
+    var nom: String { d.nom }
+    var symbole: String { d.symbole }
 }
 
 @MainActor @Observable
@@ -190,6 +198,7 @@ final class Modele {
             bloque = nil
             etat = (try? await Moteur.appel("etat")) ?? J()
             pret = true
+            Pause.ici.regle()
             relit()
             Task { await DossierSang.ici.demarre() }
         } catch { bloque = error.localizedDescription }

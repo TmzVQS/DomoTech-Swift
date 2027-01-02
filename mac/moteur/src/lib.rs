@@ -1,6 +1,7 @@
 //! Moteur de l'appli Mac en Swift. Trois fonctions C : démarrer, appeler (JSON → JSON), libérer une réponse.
 //! Tout le reste (réception, sauvegardes, statistiques, calendrier) vient de `bureau/`, partagé avec l'appli Rust.
 
+pub mod bienetre;
 pub mod cal;
 pub mod export;
 pub mod forme;
@@ -279,6 +280,19 @@ fn appel(texte: &str) -> Result<Value> {
             m.shared.log("Santé effacée de ce Mac");
             Value::Null
         }
+        // ---------- Bouger et bien-être ----------
+        "bienetre" => { let b = appel(r#"{"m":"analyse"}"#)?; bienetre::page(&*vue()?, &b, auj, bienetre::minute()) }
+        "ressenti.ajoute" | "ressenti.retire" | "ressenti.efface" | "objectif.choisit" => {
+            let t = chrono::Local::now().timestamp_millis();
+            let r = change(&|d| match methode {
+                "ressenti.ajoute" => bienetre::ajoute(d, &a, t),
+                "ressenti.retire" => bienetre::retire(d, a["id"].as_str().context("id")?),
+                "ressenti.efface" => { d.ressentis.clear(); d.ressentis_iphone.clear(); Ok(Value::Null) }
+                _ => bienetre::choisit(d, &a, auj, t),
+            })?;
+            (m.evenement)(json!({ "e": "sante" }));
+            r
+        }
         // ---------- Prises de sang ----------
         "sang" => sang::page(&prises()?, jour("date"), jour("avec")),
         "sang.dossier" => { let d = m.store.root().join("Prises de sang"); std::fs::create_dir_all(&d)?; json!(d) }
@@ -426,7 +440,7 @@ fn etat(m: &Moteur) -> Value {
         "telephoneVu": vu.map(|t| t.timestamp_millis()), "journal": journal,
         "sources": Source::ALL.iter().map(|x| (x.id().to_string(), dernier(*x).unwrap_or(Value::Null))).collect::<serde_json::Map<_, _>>(),
         "sante": match g.as_ref() {
-            Ok(c) => json!({ "ouvert": true, "iphone": c.donnees.lien.as_ref().map(|l| &l.nom), "recu": c.donnees.recu, "resume": c.donnees.resume, "vide": c.vue().jours.is_empty() && c.vue().seances.is_empty(), "repas": repas::connus(&c.vue()),
+            Ok(c) => json!({ "ouvert": true, "iphone": c.donnees.lien.as_ref().map(|l| &l.nom), "recu": c.donnees.recu, "resume": c.donnees.resume, "vide": c.donnees.sans_mesures(), "repas": repas::connus(&c.vue()),
                 "repris": c.donnees.repris, "recoit": *m.recoit_iphone.lock().unwrap(), "erreur": *m.erreur_iphone.lock().unwrap() }),
             Err(e) => json!({ "ouvert": false, "vide": true, "repris": {}, "recoit": false, "resume": "", "erreur": e }),
         },

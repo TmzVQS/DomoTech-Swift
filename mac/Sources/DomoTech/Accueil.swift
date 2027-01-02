@@ -10,6 +10,9 @@ struct Accueil: View {
     @State private var analyse = J()
     @State private var repasSante = J()
     @State private var sang = J()
+    @State private var soin = J()
+    /// Le ressenti est facultatif : il se retire de cette page.
+    @AppStorage("ressentiAccueil") private var ressenti = true
 
     var body: some View {
         Defile {
@@ -20,15 +23,17 @@ struct Accueil: View {
             if m.etat.maj.version.s != nil { BandeMaj() }
             if rien { PremierPas() }
             Fraicheur()
+            if !soin.journee.nul, !m.etat.sante.vide.b {
+                Button { m.page = .bouger } label: { CarteJournee(j: soin.journee).contentShape(Rectangle()) }.buttonStyle(.carte)
+                // Le dimanche et le lundi, le bilan attend son objectif
+                if soin.semaine.choisi.nul, !soin.semaine.lignes.l.isEmpty, [1, 2].contains(Jour.cal.component(.weekday, from: Jour.aujourdhui)) { CarteBilanSemaine(s: soin.semaine) }
+                else if !soin.objectif.nul { CarteObjectif(o: soin.objectif) }
+            }
+            if let t = soin.bien.soutien.s { CarteSoutien(texte: t) }
+            if ressenti, !m.etat.sante.vide.b { CarteRessenti().contextMenu { Button("Ne plus proposer ici (toujours dans Bien-être)") { ressenti = false } } }
             let bilans = Bilan.lit(analyse)
             if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.carte) } } }
-            if analyse.forme.total.i > 0 { Button { m.page = .forme } label: { CarteForme(f: analyse.forme) }.buttonStyle(.carte) }
-            if !(sang.conseils.l + analyse.conseils.liste.l).isEmpty { CarteConseils(sang: sang.conseils.l, sante: analyse.conseils.liste.l) }
-            if !analyse.faits.l.isEmpty {
-                TitreGroupe("À retenir cette semaine")
-                CarteFaits(l: analyse.faits.l, max: 3)
-                TitreGroupe("Aujourd'hui")
-            }
+            TitreGroupe("En bref")
             Grille(mini: 360) {
                 if sante.anneaux.donnees.b { Button { m.page = .sante } label: { CarteAnneaux(a: sante.anneaux).contentShape(Rectangle()) }.buttonStyle(.plain) }
                 if !sante.nuit.nul { Button { m.page = .sante } label: { CarteNuit(nuit: sante.nuit) }.buttonStyle(.carte) }
@@ -57,18 +62,25 @@ struct Accueil: View {
                 }
                 resume("Musique cette semaine", "music.note", .musique, musique)
             }
+            if !analyse.faits.l.isEmpty { TitreGroupe("À retenir cette semaine"); CarteFaits(l: analyse.faits.l, max: 3) }
+            if analyse.forme.total.i > 0 || !(sang.conseils.l + analyse.conseils.liste.l).isEmpty {
+                TitreGroupe("Pour aller mieux")
+                if analyse.forme.total.i > 0 { Button { m.page = .forme } label: { CarteForme(f: analyse.forme) }.buttonStyle(.carte) }
+                if !(sang.conseils.l + analyse.conseils.liste.l).isEmpty { CarteConseils(sang: sang.conseils.l, sante: analyse.conseils.liste.l) }
+            }
             if !sante.mesures.l.isEmpty {
                 TitreGroupe("Dernières mesures")
                 let cles = (UserDefaults.standard.string(forKey: "epingles") ?? "steps,distance,sleep_total,hr_resting").split(separator: ",").prefix(4)
                 Grille { ForEach(cles.compactMap { c in sante.mesures.l.first { $0.cle.t == c } }, id: \.cle.t) { x in Button { m.mesureVoulue = x.cle.t; m.page = .sante } label: { CarteMesure(x: x) }.buttonStyle(.carte) } }
             }
         }
-        .navigationTitle("Résumé")
+        .navigationTitle("Aujourd'hui")
         .task(id: m.vSante) {
             async let a = Moteur.page("sante.mesures"), b = Moteur.page("analyse"), c = Moteur.page("repas.sante", ["periode": "week"]), d = Moteur.page("sang"), e = Moteur.page("sport.bilan", ["periode": "month"])
             guard let a = await a, let b = await b, let c = await c, let d = await d, let e = await e else { return }
             (sante, analyse, repasSante, sang, sport) = (a, b, c, d, e)
         }
+        .task(id: m.vSante) { repeat { if let x = await Moteur.page("bienetre") { soin = x } } while (try? await Task.sleep(for: .seconds(600))) != nil }
         .task(id: m.vEtat) {
             async let a = Moteur.page("cal.prochains", ["n": 4]), b = Moteur.page("rapport", ["source": "nutrifood", "periode": "week"]), c = Moteur.page("rapport", ["source": "melodyx", "periode": "week"])
             guard let a = await a, let b = await b, let c = await c else { return }

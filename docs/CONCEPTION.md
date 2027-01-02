@@ -611,6 +611,16 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   70 ans : indice d'au moins 22, et un léger surpoids n'est pas à corriger. Le poids, l'indice et les conseils sont calculés sur le poids
   affiché : jamais en désaccord (testé sur toutes les tailles). `forme::semaine` est la seule définition des « 7 derniers jours ». Le pouls
   maximal (208 − 0,7 × âge, ou celui déjà dépassé en séance) sert aussi aux zones et à la charge d'entraînement.
+- **Bouger et Bien-être (2.7.0, `bienetre.rs`, `Soin.swift` commun avec l'iPhone)** : demande de l'utilisateur, être poussé à bouger et
+  comprendre ce qui lui fait du bien. Conseil du jour tiré de la nuit, de la récupération, de la charge et de la semaine. Un ressenti est
+  facultatif, répétable dans la journée (aucun n'efface l'autre) ; il peut adoucir le conseil, jamais le durcir (testé), et ne cache aucune
+  mesure. Objectif de la semaine : l'habitude + 15 min (ou 10 %), 150 min au plus (420 avant 18 ans). Tension ≥ 160/100 ou alerte du cœur :
+  prudence et médecin, pas d'effort. Humeur basse 70 % d'au moins 5 jours notés sur 14 : inviter à en parler, 3114. Jamais de note globale de
+  bien-être, de stress deviné par le cœur, de série à ne pas casser, ni de rappel pour noter son humeur. Un lien ne présente jamais l'alcool,
+  manger plus ou se coucher tard comme une bonne idée (`juge`).
+- **Ressentis de l'iPhone** : `<Ressentis>` et `<ObjectifSemaine>` dans l'envoi vers le Mac seulement. Partage coupé au départ : liste vide =
+  le Mac efface sa copie ; élément absent = rien ne change. Objectif : iPhone → Mac, le dernier choix gagne. Ce qui est noté sur le Mac y reste.
+- **Petites pauses (`Pause.swift`)** : rien entre 22 h et 8 h, ni pendant un appel ou un film. « -soinEssai » et `ENTREPOT_PAUSE` : essais.
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
   Les tests ne doivent jamais lire le vrai trousseau (macOS ouvre une fenêtre et le test attend).

@@ -38,6 +38,7 @@ struct CarteProfil: View {
         Carte(titre: "D'après votre profil dans Santé", symbole: "person.crop.circle.fill", couleur: .accentColor, aide: "Ces repères dépendent de votre âge, de votre sexe, de votre taille et de votre poids. Une erreur ici fausse tout le reste : corrigez-la sur l'iPhone, dans l'app Santé, puis envoyez de nouveau depuis Moni-vie.") {
             if !l.isEmpty { Text(l.joined(separator: " · ").maj).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true) }
             if f.total.i > 0 { Text("\(f.atteints.i) repère\(f.atteints.i > 1 ? "s" : "") sur \(f.total.i) atteint\(f.atteints.i > 1 ? "s" : "").").foregroundStyle(.secondary) }
+            Text("Une erreur ? Ces chiffres viennent de l'app Santé de l'iPhone : touchez votre photo, puis Détails de santé (âge, sexe) ; taille et poids s'y ajoutent avec la recherche. Envoyez ensuite de nouveau depuis Moni-vie.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if p.age.nul && p.sexe.nul { Text("Déjà remplis ? Mettez Moni-vie à jour sur l'iPhone (2.4.0 ou plus récente), ouvrez-la une fois et acceptez la demande de Santé.").font(.callout).fixedSize(horizontal: false, vertical: true) }
             ForEach(f.manque.textes, id: \.self) { t in
                 Label { Text(t).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle.fill").foregroundStyle(Teinte.attention) }.font(.callout)

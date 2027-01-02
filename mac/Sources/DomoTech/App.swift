@@ -97,7 +97,7 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 m.addItem(d)
                 m.addItem(.separator())
             }
-            for p in [Page.accueil, .analyses, .forme, .sante, .sport, .repas, .calendrier, .relier] {
+            for p in [Page.accueil, .bouger, .bienetre, .forme, .sante, .sport, .repas, .calendrier, .relier] {
                 let i = NSMenuItem(title: p == .accueil ? "Ouvrir DomoTech" : p.nom, action: #selector(ouvre(_:)), keyEquivalent: "")
                 i.target = self
                 i.representedObject = p.rawValue
@@ -243,8 +243,9 @@ struct Racine: View {
     private var interieur: some View {
         NavigationSplitView(columnVisibility: $m.barre) {
             List(selection: Binding(get: { m.page }, set: { if let p = $0 { m.page = p } })) {
-                Section { ligne(.accueil); ligne(.analyses); ligne(.forme); ligne(.assistant); ligne(.calendrier) }
-                Section("Ma santé") { ligne(.sante); ligne(.sang); ligne(.sport); ligne(.repas) }
+                Section { ligne(.accueil); ligne(.calendrier); ligne(.assistant) }
+                Section("Prendre soin de moi") { ligne(.bouger); ligne(.bienetre); ligne(.forme) }
+                Section("Mes mesures") { ligne(.sante); ligne(.analyses); ligne(.sport); ligne(.repas); ligne(.sang) }
                 Section("Mes écoutes") { ligne(.musique) }
                 Section("Appareils") { ligne(.relier) }
             }
@@ -257,6 +258,8 @@ struct Racine: View {
                 case .accueil: Accueil()
                 case .analyses: Analyses()
                 case .forme: Forme()
+                case .bouger: Bouger()
+                case .bienetre: BienEtre()
                 case .sante: Sante()
                 case .sang: Sang()
                 case .assistant: Assistant()
@@ -269,7 +272,7 @@ struct Racine: View {
             }
             .background { FondPage(couleur: Teinte.page(m.page)) }
             .toolbar { BoutonBarre() }
-            .toolbar { ToolbarItem(placement: .primaryAction) { if !m.etat.sante.iphone.nul && [.accueil, .analyses, .forme, .sante, .sport, .repas].contains(m.page) { BoutonDemande() } } }
+            .toolbar { ToolbarItem(placement: .primaryAction) { if !m.etat.sante.iphone.nul && [.accueil, .bouger, .bienetre, .analyses, .forme, .sante, .sport, .repas].contains(m.page) { BoutonDemande() } } }
         }
         .dropDestination(for: URL.self) { l, _ in Task { await m.importe(l) }; return true } isTargeted: { survol = $0 }
         .overlay { if survol { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3).padding(6).allowsHitTesting(false) } }
@@ -345,6 +348,11 @@ enum Essai {
 
     static func lance() {
         if let t = lit("TAILLE")?.split(separator: "x").compactMap({ Double($0) }), t.count == 2 { Fenetre.fenetre?.setContentSize(NSSize(width: t[0], height: t[1])) }
+        if lit("PAUSE") != nil {
+            Rappels.pause(60)
+            let t = Date(timeIntervalSince1970: 1_800_000_000), d = { (i: Double, depuis: Double?, h: Int, silence: Double, occupe: Bool) in Pause.decide(immobile: i, depuis: depuis.map { t.addingTimeInterval(-$0) }, maintenant: t, minutes: 60, heure: h, silence: t.addingTimeInterval(silence), occupe: { occupe }) }
+            print("pause", d(10, 3700, 10, -1, false) == .propose, d(10, 3000, 10, -1, false) != .propose, d(400, 3700, 10, -1, false) == .absent, d(10, 3700, 23, -1, false) != .propose, d(10, 3700, 10, 60, false) != .propose, d(10, 3700, 10, -1, true) != .propose, d(20, nil, 10, -1, false) == .compte(t.addingTimeInterval(-20)))
+        }
         if let r = lit("REGLAGES").flatMap(Int.init) { FenetreReglages.montre(r) }
         // Jumelage accepté tout seul (essais avec le simulateur) ; le code est écrit pour être comparé
         if lit("JUMELAGE") != nil {
@@ -388,7 +396,7 @@ enum Essai {
             if lit("BARRE") != nil { Modele.ici.basculeBarre(); try? await Task.sleep(for: .seconds(4)); func l(_ v: NSView) { if let s = v as? NSSplitView { print("volets", s.arrangedSubviews.map { "\($0.frame) \($0.isHidden)" }) }; v.subviews.forEach(l) }; Fenetre.fenetre?.contentView.map(l) }
             print("barre", Fenetre.fenetre?.toolbar?.items.map(\.itemIdentifier.rawValue) ?? ["aucune"], "fenetre", Fenetre.fenetre?.windowNumber ?? 0)
             fflush(stdout)
-            let bulle = lit("REGLAGES") != nil || lit("PHRASE") != nil ? NSApp.windows.last { $0.isVisible && $0 != Fenetre.fenetre && $0.frame.width > 200 } : nil
+            let bulle = lit("REGLAGES") != nil || lit("PHRASE") != nil || lit("PAUSE") != nil ? NSApp.windows.last { $0.isVisible && $0 != Fenetre.fenetre && $0.frame.width > 200 } : nil
             if let v = (bulle ?? Fenetre.fenetre?.attachedSheet ?? Fenetre.fenetre)?.contentView?.superview ?? Fenetre.fenetre?.contentView, let r = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: r)
                 try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: f))

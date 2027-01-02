@@ -28,6 +28,8 @@ enum Teinte {
         case .sang: return deux(0xc8102e, 0xff5a5f)
         case .assistant: return deux(0x0a7ea4, 0x40c8e0)
         case .forme: return bien
+        case .bouger: return bouge
+        case .bienetre: return calme
         case .analyses: return deux(0x8944ab, 0xbf5af2)
         case .sport: return deux(0xf06a00, 0xff9f0a)
         case .repas: return deux(0x28a745, 0x30d158)
@@ -57,7 +59,7 @@ struct Famille: Identifiable, Hashable {
         "vitaux": ("Respiration et température : elles bougent peu, et une hausse nette mérite attention.", ["resp_rate", "skin_temp", "body_temp"]),
         "mobilite": ("Votre façon de marcher : vitesse, équilibre et régularité.", ["walk_speed", "walk_steadiness", "step_length"]),
         "nutrition": ("Ce que vous mangez et buvez, d'après vos applis de repas.", ["energy_in", "protein", "fiber", "hydration"]),
-        "bienetre": ("Lumière du jour, bruit, humeur et moments de calme.", ["daylight", "mood", "mindful_min", "headphone_noise"]),
+        "bienetre": ("Lumière du jour, bruit, humeur et moments de calme.", ["mood", "r_energie", "r_stress", "daylight", "mindful_min", "headphone_noise"]),
         "cycle": ("Vos règles et les signes notés autour.", ["menstruation", "basal_temp"]),
     ]
     static let toutes = [

@@ -9,17 +9,27 @@ enum Rappels {
 
     static func montre(_ r: J) {
         if let f = r.fin.dt, f < Date() { return }
+        affiche { ferme in VueRappel(r: r, ferme: ferme) }
+    }
+
+    private static var laPause: NSPanel?
+    static func pause(_ minutes: Int) { fermePause(); laPause = affiche(son: false) { ferme in VuePause(minutes: minutes, ferme: ferme) } }
+    static func fermePause() { if let p = laPause { ferme(p); laPause = nil } }
+
+    @discardableResult
+    private static func affiche(son: Bool = true, _ vue: (@escaping () -> Void) -> some View) -> NSPanel {
         let p = NSPanel(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         p.level = .statusBar
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = true; p.isReleasedWhenClosed = false
-        let h = NSHostingView(rootView: VueRappel(r: r) { ferme(p) })
+        let h = NSHostingView(rootView: vue { ferme(p) })
         p.contentView = h
         p.setContentSize(h.fittingSize)
         ouverts.append(p)
         range()
         p.orderFrontRegardless()
-        NSSound(named: "Glass")?.play()
+        if son { NSSound(named: "Glass")?.play() }
+        return p
     }
 
     private static func ferme(_ p: NSPanel) {

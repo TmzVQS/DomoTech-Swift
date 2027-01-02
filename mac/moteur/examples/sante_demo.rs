@@ -91,6 +91,17 @@ fn main() -> anyhow::Result<()> {
         }
         j.seances.insert(id, s);
     }
+    // Un moment noté deux jours sur trois, plus gai après une longue nuit
+    for i in (0..120u64).filter(|i| i % 3 != 1) {
+        let d = auj - Days::new(i);
+        let n = c.donnees.iphone.jours["sleep_total"][&d];
+        let v = |x: f64| Some(x.round().clamp(1.0, 5.0) as u8);
+        for (k, heure) in [(0, 8.5), (1, 19.0)] {
+            if i == 0 && k == 1 { continue; }
+            c.donnees.ressentis.push(domotech_moteur::bienetre::Ressenti { id: format!("{i}-{k}"), t: ms(d, heure * 60.0), humeur: v(3.2 + (n - 430.0) / 45.0 + h.entre(-1.0, 1.0)), energie: v(3.0 + (n - 430.0) / 40.0 + h.entre(-0.8, 0.8)), stress: v(h.entre(1.0, 4.0)),
+                note: if i == 2 { "Balade au bord du lac, ça fait du bien.".into() } else { String::new() }, ..Default::default() });
+        }
+    }
     c.donnees.taille_cm = Some(174.0);
     c.donnees.naissance = NaiveDate::from_ymd_opt(1992, 4, 18);
     c.donnees.sexe = Some(domotech_moteur::sante::Sexe::Homme);
