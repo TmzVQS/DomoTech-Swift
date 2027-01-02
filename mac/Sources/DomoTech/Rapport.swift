@@ -182,7 +182,7 @@ struct Liste: View {
                         Spacer(minLength: 10)
                         Text(x.value.t).monospacedDigit().foregroundStyle(.secondary)
                     }
-                    if let p = x.share.d, !pie { GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Teinte.piste); Capsule().fill(Teinte.serie(s.color.i)).frame(width: max(4, g.size.width * min(1, p))) } }.frame(height: 4) }
+                    if let p = x.share.d, !pie { BarreVerre(part: min(1, p), couleur: Teinte.serie(s.color.i), haut: 7) }
                 }
             }
             if l.count > 8 { Button(tout ? "Réduire" : "Tout afficher (\(l.count))") { tout.toggle() }.buttonStyle(.link) }

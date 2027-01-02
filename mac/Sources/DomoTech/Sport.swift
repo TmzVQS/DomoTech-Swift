@@ -93,7 +93,7 @@ struct Sport: View {
                                 Spacer()
                                 Text([nombre(s.total.seances.n) + (s.total.seances.i > 1 ? " séances" : " séance"), duree(minutes: s.total.minutes.n), s.total.km.n > 0.05 ? "\(nombre(s.total.km.n, 1)) km" : nil].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(.secondary).monospacedDigit()
                             }
-                            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Teinte.piste); Capsule().fill(c).frame(width: max(5, g.size.width * s.total.minutes.n / max(1, r.total.minutes.n))) } }.frame(height: 5)
+                            BarreVerre(part: s.total.minutes.n / max(1, r.total.minutes.n), couleur: c, haut: 7)
                         }
                     }
                 }
@@ -146,7 +146,7 @@ struct BarresSport: View {
         let div = chiffre == "minutes" ? 60.0 : 1
         Chart {
             ForEach(Array(r.barres.l.enumerated()), id: \.offset) { _, b in
-                BarMark(x: .value("Date", b.date.dt ?? .now, unit: u), y: .value("Valeur", b.total[chiffre].n / div), width: .ratio(0.7)).foregroundStyle(couleur).cornerRadius(4)
+                BarMark(x: .value("Date", b.date.dt ?? .now, unit: u), y: .value("Valeur", b.total[chiffre].n / div), width: .ratio(0.7)).foregroundStyle(couleur.vif.gradient).cornerRadius(5)
             }
             if let vu, let b = r.barres.l.first(where: { Jour.cal.dateInterval(of: u, for: $0.date.dt ?? .now)?.contains(vu) ?? false }), b.total.seances.i > 0 {
                 RuleMark(x: .value("Date", b.date.dt ?? .now, unit: u)).foregroundStyle(Color.secondary.opacity(0.4)).annotation(position: .top, spacing: 0, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -169,7 +169,7 @@ struct LigneSeance: View {
     let s: J
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: SportUI.symbole(s.sport.t)).font(.title3).foregroundStyle(Teinte.page(.sport)).frame(width: 34, height: 34).background(Teinte.page(.sport).opacity(0.13), in: .circle)
+            Image(systemName: SportUI.symbole(s.sport.t)).font(.title3).billeVerre(Teinte.page(.sport), 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(s.nom.t).fontWeight(.medium).lineLimit(1)
                 Text(s.debut.dt.map { "\(Jour.court($0)) à \(Jour.ecrit($0, "HH:mm"))".maj } ?? "").font(.caption).foregroundStyle(.secondary)
@@ -294,7 +294,7 @@ struct Seance: View {
                 let (nom, a, b) = Self.zones[i]
                 VStack(alignment: .leading, spacing: 3) {
                     HStack { Text("Zone \(i + 1) · \(nom)"); Spacer(); Text(duree(minutes: z.n / 60)).monospacedDigit(); Text("\(nombre(z.n / total * 100)) %").foregroundStyle(.secondary).frame(width: 44, alignment: .trailing) }.font(.callout)
-                    GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Teinte.piste); Capsule().fill(Teinte.deux(a, b)).frame(width: max(z.n > 0 ? 5 : 0, g.size.width * z.n / total)) } }.frame(height: 6)
+                    BarreVerre(part: z.n / total, couleur: Teinte.deux(a, b), haut: 7)
                 }
             }
             Text("Calculées à partir de votre pouls le plus haut observé (\(nombre(s.poulsMax.n)) bpm).").font(.caption).foregroundStyle(.secondary)

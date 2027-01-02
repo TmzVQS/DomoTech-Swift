@@ -164,7 +164,7 @@ struct TuileBilan: View {
                 Jauge(b: b, taille: 56)
                 VStack(alignment: .leading, spacing: 3) {
                     Label { Text(b.id == "charge" ? "Entraînement" : b.nom).lineLimit(1) } icon: { Image(systemName: b.symbole) }.font(.callout.weight(.semibold)).foregroundStyle(b.couleur)
-                    Label { Text(b.d.mot.t) } icon: { Image(systemName: b.signe).foregroundStyle(b.teinte) }.font(.title3.weight(.semibold))
+                    Label { Text(b.d.mot.t) } icon: { Image(systemName: b.signe).foregroundStyle(b.teinte.vif) }.font(.title3.weight(.semibold))
                 }
                 Spacer(minLength: 0)
             }

@@ -23,7 +23,7 @@ struct Relier: View {
                 ForEach([("nutrifood", "NutriFood"), ("melodyx", "MéloDyx"), ("calendrimoi", "Calendrimoi")], id: \.0) { id, nom in
                     let s = m.etat.sources[id]
                     HStack {
-                        Image(systemName: s.nul ? "circle.dashed" : "checkmark.circle.fill").foregroundStyle(s.nul ? Color.secondary : Teinte.bien)
+                        Image(systemName: s.nul ? "circle.dashed" : "checkmark.circle.fill").foregroundStyle((s.nul ? Color.secondary : Teinte.bien).vif)
                         Text(nom); Spacer()
                         Text(s.date.dt.map { "reçu \(Jour.court($0)) à \(Jour.ecrit($0, "HH:mm"))" } ?? "rien reçu").foregroundStyle(.secondary)
                     }
@@ -55,7 +55,7 @@ struct Relier: View {
                 Button("Annuler") { Task { await m.fait("iphone.ferme") } }
             } else if let nom = m.etat.sante.iphone.s {
                 HStack {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Teinte.bien).font(.title2)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Teinte.bien.vif).font(.title2)
                     VStack(alignment: .leading) {
                         Text("\(nom) est relié").font(.headline)
                         Text(m.etat.sante.recoit.b ? "Réception en cours…" : m.etat.sante.recu.dt.map { "Dernier envoi \(Jour.court($0)) à \(Jour.ecrit($0, "HH:mm")) · \(m.etat.sante.resume.t)" } ?? "Aucun envoi pour l'instant : touchez « Envoyer » dans Moni-vie.").foregroundStyle(.secondary)
@@ -94,7 +94,7 @@ private struct LigneHistorique: View {
     @State private var occupe = false
     var body: some View {
         HStack {
-            Image(systemName: repris ? "checkmark.circle.fill" : "clock.arrow.circlepath").foregroundStyle(repris ? Teinte.bien : .secondary)
+            Image(systemName: repris ? "checkmark.circle.fill" : "clock.arrow.circlepath").foregroundStyle((repris ? Teinte.bien : .secondary).vif)
             Text(repris ? "\(nom) repris" : nom)
             Spacer()
             if occupe { ProgressView().controlSize(.small) }

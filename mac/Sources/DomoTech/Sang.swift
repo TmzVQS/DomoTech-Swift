@@ -159,7 +159,7 @@ private struct Bandelette<A: View>: View {
     var body: some View {
         Carte {
             HStack(spacing: 14) {
-                Image(systemName: symbole).font(.title2).foregroundStyle(Teinte.attention)
+                Image(systemName: symbole).font(.title2).foregroundStyle(Teinte.attention.vif)
                 VStack(alignment: .leading, spacing: 3) { Text(titre).font(.headline); Text(texte).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 8)
                 action
@@ -319,7 +319,7 @@ struct LigneSang: View {
 
     private var valeur: some View {
         HStack(spacing: 5) {
-            if let e = x.etat.d, e != 0 { Image(systemName: e > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill").foregroundStyle(Teinte.attention).accessibilityLabel(e > 0 ? "au-dessus" : "en dessous") }
+            if let e = x.etat.d, e != 0 { Image(systemName: e > 0 ? "arrow.up.circle.fill" : "arrow.down.circle.fill").foregroundStyle(Teinte.attention.vif).accessibilityLabel(e > 0 ? "au-dessus" : "en dessous") }
             Text(x.texte.t).fontWeight(.semibold).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
         }
     }
@@ -369,9 +369,9 @@ private struct Reglette: View {
             GeometryReader { g in
                 let w = g.size.width, y = g.size.height / 2
                 Capsule().fill(Teinte.piste).frame(height: 5).position(x: w / 2, y: y)
-                Capsule().fill(Teinte.bien.opacity(0.38)).frame(width: w * (zone.1 - zone.0), height: 5).position(x: w * (zone.0 + zone.1) / 2, y: y)
+                Capsule().fill(Teinte.bien.vif.opacity(0.38)).frame(width: w * (zone.1 - zone.0), height: 5).position(x: w * (zone.0 + zone.1) / 2, y: y)
                 if let a = avant.v.d { Circle().fill(Color.secondary.opacity(0.5)).frame(width: 7, height: 7).position(x: w * place(a, pareil ? avant.bas.d : b, pareil ? avant.haut.d : h), y: y) }
-                Circle().fill(x.etat.d.map { $0 == 0 ? Teinte.bien : Teinte.attention } ?? Color.secondary).stroke(Teinte.carte, lineWidth: 2).frame(width: 12, height: 12).position(x: w * place(v, b, h), y: y)
+                PointVerre(couleur: x.etat.d.map { $0 == 0 ? Teinte.bien : Teinte.attention } ?? Color.secondary, taille: 15).position(x: w * place(v, b, h), y: y)
             }.frame(height: 14).help("Zone verte : valeurs de référence (\(x.bornes.t)). Point pâle : le résultat d'avant.").accessibilityHidden(true)
         } else { Text("sans référence").font(.caption).foregroundStyle(.tertiary).frame(maxWidth: .infinity) }
     }
@@ -471,7 +471,7 @@ private struct FicheVerification: View {
                     ForEach($l) { $x in
                         HStack(spacing: 8) {
                             HStack(spacing: 4) {
-                                if x.brut.douteuse.b { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Teinte.attention).help("À vérifier de près") }
+                                if x.brut.douteuse.b { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Teinte.attention.vif).help("À vérifier de près") }
                                 Text(x.brut.nom.t).lineLimit(2)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             HStack(spacing: 2) { if !x.brut.op.t.isEmpty { Text(x.brut.op.t) }; champ($x.valeur, false) }.frame(width: 72)

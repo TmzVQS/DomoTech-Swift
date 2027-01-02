@@ -61,7 +61,7 @@ struct VuePause: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "figure.walk").font(.title2).foregroundStyle(Teinte.bouge).frame(width: 30)
+                Image(systemName: "figure.walk").font(.title2).foregroundStyle(Teinte.bouge.vif).frame(width: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Deux minutes debout ?").font(.headline)
                     Text("Vous êtes devant le Mac depuis plus \(minutes == 60 ? "d'une heure" : "de \(duree(minutes: Double(minutes)))"). Un verre d'eau, la fenêtre, quelques pas.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

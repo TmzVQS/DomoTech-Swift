@@ -124,7 +124,7 @@ struct TuileFamille: View {
         }
         .foregroundStyle(.white).padding(16).frame(maxWidth: .infinity, minHeight: 116, alignment: .leading)
         .background(alignment: .bottomTrailing) { Image(systemName: f.symbole).font(.system(size: 84, weight: .bold)).foregroundStyle(.white.opacity(0.17)).rotationEffect(.degrees(-10)).offset(x: 14, y: 16) }
-        .background { ZStack { f.couleur; LinearGradient(colors: [.white.opacity(0.10), .black.opacity(0.24)], startPoint: .topLeading, endPoint: .bottomTrailing) } }
+        .background { ZStack { LinearGradient(colors: [f.couleur.vif.voisine(0.03), f.couleur.vif, f.couleur.vif.voisine(-0.05)], startPoint: .topTrailing, endPoint: .bottomLeading); LinearGradient(colors: [.black.opacity(0.06), .black.opacity(0.26)], startPoint: .top, endPoint: .bottom) } }
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
         .overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.5), .white.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1) }
         .contentShape(Rectangle()).accessibilityElement(children: .combine)
@@ -137,7 +137,7 @@ struct EnTete: View {
     let couleur: Color
     var body: some View {
         HStack(spacing: 16) {
-            Image(systemName: symbole).font(.system(size: 27, weight: .semibold)).foregroundStyle(couleur).frame(width: 62, height: 62).verre(20)
+            Image(systemName: symbole).font(.system(size: 27, weight: .semibold)).foregroundStyle(couleur.vif).frame(width: 62, height: 62).verre(20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(titre).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
                 if !phrase.isEmpty { Text(phrase).font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -210,7 +210,7 @@ struct Etincelle: View {
                 for (i, x) in v.enumerated() {
                     guard let x, haut > 0 else { continue }
                     let h = max(2, t.height * x / haut)
-                    c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pas + 1.5, y: t.height - h, width: pas - 3, height: h), cornerRadius: 2), with: .color(i == v.count - 1 ? couleur : couleur.opacity(0.4)))
+                    c.fill(Path(roundedRect: CGRect(x: CGFloat(i) * pas + 1.5, y: t.height - h, width: pas - 3, height: h), cornerRadius: 2), with: .color(i == v.count - 1 ? couleur.vif : couleur.vif.opacity(0.4)))
                 }
             } else {
                 let y = { (x: Double) in haut == bas ? t.height / 2 : 4 + (t.height - 8) * (1 - (x - bas) / (haut - bas)) }
@@ -221,8 +221,8 @@ struct Etincelle: View {
                     if dernier == nil { p.move(to: q) } else { p.addLine(to: q) }
                     dernier = q
                 }
-                c.stroke(p, with: .color(couleur.opacity(0.55)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                if let d = dernier { c.fill(Path(ellipseIn: CGRect(x: d.x - 3.5, y: d.y - 3.5, width: 7, height: 7)), with: .color(couleur)) }
+                c.stroke(p, with: .color(couleur.vif.opacity(0.6)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                if let d = dernier { c.fill(Path(ellipseIn: CGRect(x: d.x - 3.5, y: d.y - 3.5, width: 7, height: 7)), with: .color(couleur.vif)) }
             }
         }.accessibilityHidden(true)
     }
@@ -237,12 +237,9 @@ struct Anneaux: View {
             ForEach(0..<3, id: \.self) { i in
                 let (v, c) = l[i]
                 ZStack {
-                    Circle().stroke(c.opacity(0.2), lineWidth: trait)
-                    Circle().trim(from: 0, to: min(1, max(0.003, v))).stroke(c, style: StrokeStyle(lineWidth: trait, lineCap: .round)).rotationEffect(.degrees(-90))
+                    ArcVerre(part: v, couleur: c, trait: trait)
                     // Deuxième tour : l'objectif est dépassé
-                    if v > 1 {
-                        Circle().trim(from: 0, to: min(1, v - 1)).stroke(c, style: StrokeStyle(lineWidth: trait, lineCap: .round)).rotationEffect(.degrees(-90)).shadow(color: .black.opacity(0.35), radius: 2)
-                    }
+                    if v > 1 { Circle().trim(from: 0, to: min(1, v - 1)).stroke(c.eclat, style: StrokeStyle(lineWidth: trait, lineCap: .round)).rotationEffect(.degrees(-90)).shadow(color: .black.opacity(0.35), radius: 2) }
                 }.padding(CGFloat(i) * (trait + 2) + trait / 2)
             }
         }.accessibilityHidden(true)
@@ -267,7 +264,7 @@ struct CarteAnneaux: View {
     }
     private func ligne(_ nom: String, _ v: Double, _ but: Double, _ u: String, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 5) { Circle().fill(c).frame(width: 8, height: 8); Text(nom).font(.callout) }
+            HStack(spacing: 5) { Circle().fill(c.relief).frame(width: 9, height: 9); Text(nom).font(.callout) }
             Text("\(nombre(v)) / \(nombre(but)) \(u)").font(.system(.title3, design: .rounded).weight(.semibold)).monospacedDigit()
         }.accessibilityElement(children: .combine)
     }
@@ -300,7 +297,7 @@ struct Hypnogramme: View {
         let l = bouts.filter { !precis || $0.phase != .auLit }
         let lignes = [Phase.eveil, .paradoxal, .leger, .endormi, .profond, .auLit].filter { p in l.contains { $0.phase == p } }
         Chart(l) { b in
-            BarMark(xStart: .value("Début", b.du), xEnd: .value("Fin", b.au), y: .value("Phase", b.phase.nom), height: .fixed(axes ? 16 : 12)).foregroundStyle(b.phase.couleur).cornerRadius(3)
+            BarMark(xStart: .value("Début", b.du), xEnd: .value("Fin", b.au), y: .value("Phase", b.phase.nom), height: .fixed(axes ? 16 : 12)).foregroundStyle(b.phase.couleur.gradient).cornerRadius(3)
         }
         .chartYScale(domain: lignes.map(\.nom))
         .chartXAxis { if axes { AxisMarks(values: .stride(by: .hour, count: 2)) { AxisGridLine(); AxisValueLabel(format: .dateTime.hour()) } } }
@@ -342,7 +339,7 @@ struct PageNuit: View {
                         let total = b.filter { $0.phase != .auLit }.reduce(0) { $0 + $1.minutes }
                         if t > 0 {
                             Carte {
-                                HStack(spacing: 6) { Circle().fill(p.couleur).frame(width: 9, height: 9); Text(p.nom) }
+                                HStack(spacing: 6) { Circle().fill(p.couleur.relief).frame(width: 9, height: 9); Text(p.nom) }
                                 Text(duree(minutes: t)).font(.chiffre)
                                 Text("\(nombre(t / max(1, total) * 100)) % de la nuit").font(.caption).foregroundStyle(.secondary)
                             }
@@ -427,7 +424,7 @@ struct CarteSignes: View {
         return HStack(spacing: 12) {
             Button { ouvre(x.cle.t) } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: f.symbole).foregroundStyle(f.couleur).frame(width: 30, height: 30).background(f.couleur.opacity(0.14), in: .circle)
+                    Image(systemName: f.symbole).billeVerre(f.couleur, 30)
                     VStack(alignment: .leading, spacing: 1) { Text(x.court.t).fontWeight(.medium).lineLimit(1); Text("D'habitude : \(x.fourchette.t)").font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }.frame(width: 205, alignment: .leading)
                     regle(x, f.couleur, c)
                     VStack(alignment: .trailing, spacing: 1) {
@@ -444,8 +441,8 @@ struct CarteSignes: View {
             let w = g.size.width
             ZStack(alignment: .leading) {
                 Capsule().fill(Teinte.piste).frame(height: 8)
-                Capsule().fill(zone.opacity(0.32)).frame(width: w / 2, height: 8).offset(x: w / 4)
-                Circle().fill(point).frame(width: 16, height: 16).overlay { Circle().strokeBorder(Teinte.carte, lineWidth: 2.5) }.offset(x: (w - 16) * (0.5 + x.position.n / 4))
+                Capsule().fill(zone.vif.opacity(0.3)).frame(width: w / 2, height: 8).offset(x: w / 4)
+                PointVerre(couleur: point, taille: 18).offset(x: (w - 16) * (0.5 + x.position.n / 4))
             }.frame(maxHeight: .infinity)
         }.frame(minWidth: 70, maxWidth: .infinity).frame(height: 18)
     }
@@ -466,7 +463,7 @@ struct CarteTendance: View {
     private func barre(_ nom: String, _ v: Double, _ t: String, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack { Text(nom).foregroundStyle(.secondary); Spacer(); Text(t).monospacedDigit() }.font(.caption)
-            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Teinte.piste); Capsule().fill(c).frame(width: max(6, g.size.width * v)) } }.frame(height: 6)
+            BarreVerre(part: v, couleur: c, haut: 7)
         }
     }
 }
@@ -651,7 +648,7 @@ struct Courbe: View {
     @ChartContentBuilder private func marque(_ x: J, _ p: J, _ c: Color, _ cumul: Bool, _ plage: Bool) -> some ChartContent {
         let d = Self.date(p)
         if cumul {
-            BarMark(x: .value("Date", d, unit: unite), y: .value(x.nom.t, p.v.n), width: .ratio(0.7)).foregroundStyle(c).cornerRadius(4)
+            BarMark(x: .value("Date", d, unit: unite), y: .value(x.nom.t, p.v.n), width: .ratio(0.7)).foregroundStyle(c.vif.gradient).cornerRadius(5)
         } else if plage, let a = p.min.d, let b = p.max.d {
             BarMark(x: .value("Date", d, unit: unite), yStart: .value("Plus bas", a), yEnd: .value("Plus haut", b), width: .ratio(0.35)).foregroundStyle(c.opacity(0.35)).cornerRadius(4)
             PointMark(x: .value("Date", d, unit: unite), y: .value(x.nom.t, p.v.n)).foregroundStyle(c).symbolSize(36)

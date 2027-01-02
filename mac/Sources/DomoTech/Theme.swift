@@ -14,7 +14,7 @@ enum Teinte {
     static let trait = deux(0xe3e3e8, 0x3f3f42)
     static let piste = deux(0xe8e8ed, 0x3a3a3c)
     static let bien = deux(0x1f8a3b, 0x30d158)
-    static let attention = deux(0xc96a00, 0xff9f0a)
+    static let attention = deux(0xc75000, 0xff9f0a)
     static let mal = deux(0xd12c22, 0xff6961)
 
     /// Séries des graphiques : même ordre fixe que l'appli Rust (`look.rs`).
@@ -70,11 +70,11 @@ struct Famille: Identifiable, Hashable {
         Famille(id: "sommeil", nom: "Sommeil", symbole: "bed.double.fill", couleur: Teinte.deux(0x5b4fd0, 0x8f86ff)),
         Famille(id: "corps", nom: "Mensurations", symbole: "figure.arms.open", couleur: Teinte.deux(0xa03fc4, 0xc977ea)),
         Famille(id: "vitaux", nom: "Signes vitaux", symbole: "waveform.path.ecg", couleur: Teinte.deux(0x0f8fa3, 0x3fc3d8)),
-        Famille(id: "mobilite", nom: "Mobilité", symbole: "figure.walk.motion", couleur: Teinte.deux(0xb8730a, 0xf0a53a)),
+        Famille(id: "mobilite", nom: "Mobilité", symbole: "figure.walk.motion", couleur: Teinte.deux(0xc25a00, 0xffb340)),
         Famille(id: "nutrition", nom: "Nutrition", symbole: "carrot.fill", couleur: Teinte.deux(0x2f8f3a, 0x4cd05f)),
         Famille(id: "bienetre", nom: "Bien-être", symbole: "brain.head.profile", couleur: Teinte.deux(0x1580a8, 0x5cc3ea)),
-        Famille(id: "micro", nom: "Vitamines et minéraux", symbole: "pills.circle.fill", couleur: Teinte.deux(0x5f8a1f, 0xa4d65e)),
-        Famille(id: "symptomes", nom: "Symptômes", symbole: "bandage.fill", couleur: Teinte.deux(0xb5533c, 0xf08a70)),
+        Famille(id: "micro", nom: "Vitamines et minéraux", symbole: "pills.circle.fill", couleur: Teinte.deux(0x4f8a10, 0xa8e05a)),
+        Famille(id: "symptomes", nom: "Symptômes", symbole: "bandage.fill", couleur: Teinte.deux(0xcf4526, 0xff8f73)),
         Famille(id: "cycle", nom: "Suivi du cycle", symbole: "circle.dotted", couleur: Teinte.deux(0xc93d78, 0xf778a8)),
     ]
     static func de(_ id: String) -> Famille { toutes.first { $0.id == id } ?? toutes[0] }
@@ -94,23 +94,11 @@ struct FondPage: View {
                 let f = mode == .dark ? 0.40 : 0.24
                 ZStack {
                     LinearGradient(stops: [.init(color: couleur.opacity(f), location: 0), .init(color: couleur.opacity(f * 0.38), location: 0.45), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
-                    RadialGradient(colors: [couleur.voisine(-0.09).opacity(f * 1.1), .clear], center: .init(x: 0.12, y: -0.1), startRadius: 0, endRadius: 620)
-                    RadialGradient(colors: [couleur.voisine(0.08).opacity(f), .clear], center: .init(x: 0.95, y: 0), startRadius: 0, endRadius: 560)
+                    RadialGradient(colors: [couleur.alentour(-0.09).opacity(f * 1.1), .clear], center: .init(x: 0.12, y: -0.1), startRadius: 0, endRadius: 620)
+                    RadialGradient(colors: [couleur.alentour(0.08).opacity(f), .clear], center: .init(x: 0.95, y: 0), startRadius: 0, endRadius: 560)
                 }.frame(height: 520).mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
             }
         }.ignoresSafeArea().accessibilityHidden(true)
-    }
-}
-
-extension Color {
-    /// La même couleur, un peu plus loin sur le cercle des teintes, en clair comme en sombre.
-    func voisine(_ d: CGFloat) -> Color {
-        let n = NSColor(self)
-        return Color(nsColor: NSColor(name: nil) { a in
-            var r = n
-            a.performAsCurrentDrawingAppearance { if let c = n.usingColorSpace(.sRGB) { r = NSColor(hue: (c.hueComponent + d + 1).truncatingRemainder(dividingBy: 1), saturation: c.saturationComponent, brightness: c.brightnessComponent, alpha: 1) } }
-            return r
-        })
     }
 }
 
@@ -147,11 +135,6 @@ extension View {
         if #available(macOS 26, *) { scrollEdgeEffectStyle(.soft, for: .top).toolbarBackgroundVisibility(.hidden, for: .windowToolbar) }
         else if #available(macOS 15, *) { toolbarBackgroundVisibility(.hidden, for: .windowToolbar) }
         else { self }
-    }
-    /// Fond d'une carte, avec un fin reflet sur le bord.
-    func fondCarte(_ rayon: CGFloat = 22) -> some View {
-        background(Teinte.carte.opacity(0.86), in: .rect(cornerRadius: rayon, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: rayon, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.55), .white.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8).blendMode(.plusLighter).allowsHitTesting(false) }
     }
     /// Ce qui flotte au-dessus de la page : verre de macOS 26 et plus récent, matière translucide avant.
     @ViewBuilder func verre(_ rayon: CGFloat) -> some View {
@@ -207,7 +190,7 @@ struct Carte<C: View>: View {
         VStack(alignment: .leading, spacing: 12) {
             if let titre {
                 HStack(spacing: 6) {
-                    if let symbole { Image(systemName: symbole).foregroundStyle(couleur) }
+                    if let symbole { Image(systemName: symbole).foregroundStyle(couleur.relief) }
                     Text(titre).font(.headline).lineLimit(1)
                     if let aide { Explique(titre: titre, texte: aide) }
                     Spacer(minLength: 8)

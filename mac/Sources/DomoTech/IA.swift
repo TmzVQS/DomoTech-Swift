@@ -183,7 +183,7 @@ struct Assistant: View {
             HStack(spacing: 10) {
                 TextField("Une question sur vos données…", text: $texte, axis: .vertical).textFieldStyle(.plain).lineLimit(1...4).focused($saisie).onSubmit(envoie)
                 if c.enCours != nil { Button { c.enCours?.cancel() } label: { Image(systemName: "stop.circle.fill").font(.title2) }.buttonStyle(.plain).help("Arrêter").accessibilityLabel("Arrêter") }
-                else { Button(action: envoie) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle(texte.isEmpty ? Color.secondary : Teinte.page(.assistant)) }.buttonStyle(.plain).disabled(texte.isEmpty).help("Envoyer").accessibilityLabel("Envoyer") }
+                else { Button(action: envoie) { Image(systemName: "arrow.up.circle.fill").font(.title2).foregroundStyle((texte.isEmpty ? Color.secondary : Teinte.page(.assistant)).vif) }.buttonStyle(.plain).disabled(texte.isEmpty).help("Envoyer").accessibilityLabel("Envoyer") }
             }
             .padding(.horizontal, 16).padding(.vertical, 11).verre(20).frame(maxWidth: 780).padding(.horizontal, 20).padding(.bottom, 16)
         }

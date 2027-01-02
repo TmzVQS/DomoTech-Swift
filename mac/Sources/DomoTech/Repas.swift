@@ -91,7 +91,7 @@ struct RepasSante: View {
     private func ligne(_ nom: String, _ v: String, _ part: Double) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack { Text(nom).lineLimit(1); Spacer(minLength: 12); Text(v).foregroundStyle(.secondary).monospacedDigit().lineLimit(1) }
-            GeometryReader { g in ZStack(alignment: .leading) { Capsule().fill(Teinte.piste); Capsule().fill(Teinte.page(.repas)).frame(width: max(5, g.size.width * part)) } }.frame(height: 5)
+            BarreVerre(part: part, couleur: Teinte.page(.repas), haut: 7)
         }.accessibilityElement(children: .combine)
     }
 
@@ -132,7 +132,7 @@ private struct BarresRepas: View {
                     }
                 }
             }
-            .chartForegroundStyleScale(["Mangé": Teinte.page(.repas), "Dépensé": Color.primary.opacity(0.65)])
+            .chartForegroundStyleScale(["Mangé": Teinte.page(.repas).vif, "Dépensé": Color.primary.opacity(0.65)])
             .chartLegend(l.contains { !$0.depense.nul } ? .visible : .hidden)
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisGridLine().foregroundStyle(Teinte.trait); AxisValueLabel() } }
             .chartXAxis {
@@ -161,7 +161,7 @@ private struct Repartition: View {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(l, id: \.0) { n, g, k, c in
                             VStack(alignment: .leading, spacing: 1) {
-                                HStack(spacing: 6) { Circle().fill(c).frame(width: 9, height: 9); Text(n).font(.callout).foregroundStyle(.secondary) }
+                                HStack(spacing: 6) { Circle().fill(c.relief).frame(width: 9, height: 9); Text(n).font(.callout).foregroundStyle(.secondary) }
                                 Text("\(nombre(g * k / total * 100)) %").font(.chiffre).monospacedDigit() + Text("  \(nombre(g)) g").font(.callout).foregroundStyle(.secondary)
                             }.accessibilityElement(children: .combine)
                         }

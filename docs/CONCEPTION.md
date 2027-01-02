@@ -643,3 +643,7 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
 - **Traitements et médicaments (Moni-vie iPhone 2.6.0, `medicaments.rs`, `traitement.rs`, propres à l'iPhone)** : jamais envoyés au Mac. Base ANSM
   téléchargée entière, pour que personne ne sache ce qui est cherché. Doublons, allergies, ruptures et alertes seulement ; les interactions ne
   sont pas dans cette base : le dire, ne jamais écrire « tout va bien ». Une dose en retard ne se double pas.
+- **Couleurs et relief (2.9.1)** : `Verre.swift`, partagé avec l'iPhone. Les teintes d'état sont assombries pour le texte ; une forme
+  dessinée (anneau, barre, point, icône) passe par `.vif`, un très grand chiffre par `.grand`. Ne jamais remplir une forme avec
+  `Teinte.attention` seule : elle paraît marron. Le relief est peint, pas fait de `glassEffect`, pour garder un défilement fluide
+  (mesuré sur iPhone simulé : même temps de calcul qu'avant).

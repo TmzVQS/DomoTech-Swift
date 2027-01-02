@@ -284,7 +284,7 @@ struct Racine: View {
 
     private var pied: some View {
         HStack(spacing: 6) {
-            Image(systemName: m.etat.probleme.s == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle(m.etat.probleme.s == nil ? Teinte.bien : Teinte.attention)
+            Image(systemName: m.etat.probleme.s == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill").foregroundStyle((m.etat.probleme.s == nil ? Teinte.bien : Teinte.attention).vif)
             Text(m.etat.probleme.s ?? (m.etat.recoit.s.map { "Réception : \($0)" } ?? "Prêt à recevoir")).lineLimit(2)
             Spacer(minLength: 0)
             Button { FenetreReglages.montre() } label: { Image(systemName: "gearshape").font(.body) }.buttonStyle(.plain).help("Réglages (⌘,)").accessibilityLabel("Réglages")

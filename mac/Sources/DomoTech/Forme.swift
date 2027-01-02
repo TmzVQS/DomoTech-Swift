@@ -42,7 +42,7 @@ struct CarteProfil: View {
             Text("Une erreur ? Ces chiffres viennent de l'app Santé de l'iPhone : touchez votre photo, puis Détails de santé (âge, sexe) ; taille et poids s'y ajoutent avec la recherche. Envoyez ensuite de nouveau depuis Moni-vie.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if p.age.nul && p.sexe.nul { Text("Déjà remplis ? Mettez Moni-vie à jour sur l'iPhone (2.4.0 ou plus récente), ouvrez-la une fois et acceptez la demande de Santé.").font(.callout).fixedSize(horizontal: false, vertical: true) }
             ForEach(f.manque.textes, id: \.self) { t in
-                Label { Text(t).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle.fill").foregroundStyle(Teinte.attention) }.font(.callout)
+                Label { Text(t).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "info.circle.fill").foregroundStyle(Teinte.attention.vif) }.font(.callout)
             }
         }
     }
@@ -64,7 +64,7 @@ struct CarteRepere: View {
     }
     private var valeur: some View { Text(r.valeur.t).font(.chiffre).monospacedDigit().lineLimit(1) }
     private func etat(_ s: (mot: String, symbole: String, couleur: Color)) -> some View {
-        Label { Text(s.mot) } icon: { Image(systemName: s.symbole).foregroundStyle(s.couleur) }.font(.callout.weight(.semibold)).lineLimit(1)
+        Label { Text(s.mot) } icon: { Image(systemName: s.symbole).foregroundStyle(s.couleur.vif) }.font(.callout.weight(.semibold)).lineLimit(1)
     }
 }
 
@@ -79,8 +79,8 @@ struct BarreRepere: View {
             let bas = x(r.bas.d ?? a), haut = x(r.haut.d ?? z)
             ZStack(alignment: .leading) {
                 Capsule().fill(Teinte.piste).frame(height: 8)
-                Capsule().fill(Teinte.bien.opacity(0.45)).frame(width: max(8, haut - bas), height: 8).offset(x: bas)
-                Circle().fill(couleur).stroke(Teinte.carte, lineWidth: 2.5).frame(width: 16, height: 16).offset(x: min(w - 16, max(0, x(r.v.n) - 8)))
+                Capsule().fill(Teinte.bien.vif.opacity(0.4)).frame(width: max(8, haut - bas), height: 8).offset(x: bas)
+                PointVerre(couleur: couleur, taille: 18).offset(x: min(w - 16, max(0, x(r.v.n) - 8)))
             }.frame(maxHeight: .infinity)
         }.frame(height: 16).accessibilityHidden(true)
     }
@@ -115,7 +115,7 @@ struct CarteForme: View {
             ForEach(l, id: \.cle.t) { r in
                 let fam = Famille.de(r.famille.t)
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: fam.symbole).foregroundStyle(fam.couleur).frame(width: 22)
+                    Image(systemName: fam.symbole).foregroundStyle(fam.couleur.vif).frame(width: 22)
                     Text(r.nom.t).fontWeight(.medium)
                     Spacer(minLength: 8)
                     Text("\(r.valeur.t), à viser : \(r.cible.t)").foregroundStyle(.secondary).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)

@@ -11,7 +11,7 @@ struct CarteConseil: View {
         Carte {
             Button { withAnimation(.snappy) { ouvert.toggle() } } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Image(systemName: symbole).foregroundStyle(couleur).frame(width: 24).accessibilityHidden(true)
+                    Image(systemName: symbole).foregroundStyle(couleur.vif).frame(width: 24).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(c.titre.t).font(.headline)
                         Text(c.constat.t).font(.callout).foregroundStyle(.secondary)
@@ -31,7 +31,7 @@ struct Gestes: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(l, id: \.self) { g in
-                Label { Text(g).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Teinte.bien) }
+                Label { Text(g).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Teinte.bien.vif) }
             }
         }.font(.callout).multilineTextAlignment(.leading)
     }
@@ -84,7 +84,7 @@ struct CarteConseils: View {
                     let f = x.cle.s.map { Famille.de($0) }
                     Button { Modele.ici.page = f == nil ? .sang : .analyses } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Image(systemName: x.presse.i > 1 ? "exclamationmark.triangle.fill" : f?.symbole ?? "drop.fill").foregroundStyle(x.presse.i > 1 ? Teinte.mal : f?.couleur ?? Teinte.page(.sang)).frame(width: 22)
+                            Image(systemName: x.presse.i > 1 ? "exclamationmark.triangle.fill" : f?.symbole ?? "drop.fill").foregroundStyle((x.presse.i > 1 ? Teinte.mal : f?.couleur ?? Teinte.page(.sang)).vif).frame(width: 22)
                             Text(f == nil ? "Prise de sang : \(x.titre.t)" : x.titre.t).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 6)
                             Image(systemName: "chevron.right").foregroundStyle(.tertiary).imageScale(.small)
