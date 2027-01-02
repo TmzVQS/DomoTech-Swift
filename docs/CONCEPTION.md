@@ -624,3 +624,10 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
   Les tests ne doivent jamais lire le vrai trousseau (macOS ouvre une fenêtre et le test attend).
+- **Apple Watch (2.8.0, `tableau.rs`)** : Moni-vie iPhone ≥ 2.6.0 envoie le modèle de montre du jour (`Montre`, « Watch8,2 » = 802) et la
+  variabilité et l'oxygène mesurés en dormant (`….nuit`). Les Series 12 relèvent bien plus souvent : une moyenne du jour ne se compare plus
+  d'un modèle à l'autre. Récupération, signes de la nuit et tendances ne comparent donc que des nuits avec la même montre, après 14 nuits ;
+  avant, l'ancien calcul reste. Un modèle inconnu n'est jamais deviné : on dit ce qui arrive. L'oxygène n'est pas continu, ne pas l'écrire.
+- **Traitements et médicaments (Moni-vie iPhone 2.6.0, `medicaments.rs`, `traitement.rs`, propres à l'iPhone)** : jamais envoyés au Mac. Base ANSM
+  téléchargée entière, pour que personne ne sache ce qui est cherché. Doublons, allergies, ruptures et alertes seulement ; les interactions ne
+  sont pas dans cette base : le dire, ne jamais écrire « tout va bien ». Une dose en retard ne se double pas.
