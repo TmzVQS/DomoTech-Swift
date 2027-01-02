@@ -3,6 +3,7 @@
 
 pub mod cal;
 pub mod export;
+pub mod forme;
 pub mod ia;
 pub mod iphone;
 pub mod maj;

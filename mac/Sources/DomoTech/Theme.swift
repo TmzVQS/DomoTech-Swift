@@ -27,6 +27,7 @@ enum Teinte {
         case .sante, .musique: return deux(0xff2d55, 0xff375f)
         case .sang: return deux(0xc8102e, 0xff5a5f)
         case .assistant: return deux(0x0a7ea4, 0x40c8e0)
+        case .forme: return bien
         case .analyses: return deux(0x8944ab, 0xbf5af2)
         case .sport: return deux(0xf06a00, 0xff9f0a)
         case .repas: return deux(0x28a745, 0x30d158)

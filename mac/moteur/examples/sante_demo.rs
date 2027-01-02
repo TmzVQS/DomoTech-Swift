@@ -91,6 +91,9 @@ fn main() -> anyhow::Result<()> {
         }
         j.seances.insert(id, s);
     }
+    c.donnees.taille_cm = Some(174.0);
+    c.donnees.naissance = NaiveDate::from_ymd_opt(1992, 4, 18);
+    c.donnees.sexe = Some(domotech_moteur::sante::Sexe::Homme);
     c.donnees.objectifs = Some(Objectifs { bouger: 520.0, exercice: 30.0, debout: 12.0 });
     c.donnees.recu = Some(Local::now().timestamp_millis());
     c.donnees.resume = "400 jours, 132 séances".into();

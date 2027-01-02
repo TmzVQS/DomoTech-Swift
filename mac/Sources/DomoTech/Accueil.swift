@@ -22,6 +22,7 @@ struct Accueil: View {
             Fraicheur()
             let bilans = Bilan.lit(analyse)
             if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.carte) } } }
+            if analyse.forme.total.i > 0 { Button { m.page = .forme } label: { CarteForme(f: analyse.forme) }.buttonStyle(.carte) }
             if !(sang.conseils.l + analyse.conseils.liste.l).isEmpty { CarteConseils(sang: sang.conseils.l, sante: analyse.conseils.liste.l) }
             if !analyse.faits.l.isEmpty {
                 TitreGroupe("À retenir cette semaine")

@@ -605,6 +605,12 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   `TuileFamille`, `EnTete`, `Explique`. Sobre si « Réduire la transparence » ou « Réduire les animations » est activé.
 - **Assistant (2.4.0)** : le moteur reconnaît la demande (un jour, un record, un conseil, une cause, un bilan) et ne donne que les faits
   utiles, avec une consigne courte juste après la question. La réponse précédente n'est jamais redonnée au modèle : il la recopiait.
+- **Être en forme (2.6.0, `forme.rs`)** : ce que la personne peut viser, d'après l'âge et le sexe de Santé (élément `<Me …/>`, même écriture que
+  l'export d'Apple ; Moni-vie iPhone ≥ 2.4.0, jamais envoyé à Android), la taille et la dernière pesée (moins de 90 jours). Sources en tête du
+  fichier. Rien sans la mesure ou le profil nécessaire ; ce qui manque est dit avec l'endroit où le remplir. Avant 18 ans : aucun repère ; dès
+  70 ans : indice d'au moins 22, et un léger surpoids n'est pas à corriger. Le poids, l'indice et les conseils sont calculés sur le poids
+  affiché : jamais en désaccord (testé sur toutes les tailles). `forme::semaine` est la seule définition des « 7 derniers jours ». Le pouls
+  maximal (208 − 0,7 × âge, ou celui déjà dépassé en séance) sert aussi aux zones et à la charge d'entraînement.
 - **Essais** : `ESSAI=1 mac/build.sh release` garde les variables `ENTREPOT_*` (`PAGE`, `TAILLE`, `CAPTURE`, `MESURE`,
   `PERIODE`, `JUMELAGE`…) ; toujours avec un `HOME` à part. `cargo run --example sante_demo` invente 400 jours de santé.
   Les tests ne doivent jamais lire le vrai trousseau (macOS ouvre une fenêtre et le test attend).

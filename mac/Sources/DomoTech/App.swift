@@ -97,7 +97,7 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 m.addItem(d)
                 m.addItem(.separator())
             }
-            for p in [Page.accueil, .analyses, .sante, .sport, .repas, .calendrier, .relier] {
+            for p in [Page.accueil, .analyses, .forme, .sante, .sport, .repas, .calendrier, .relier] {
                 let i = NSMenuItem(title: p == .accueil ? "Ouvrir DomoTech" : p.nom, action: #selector(ouvre(_:)), keyEquivalent: "")
                 i.target = self
                 i.representedObject = p.rawValue
@@ -243,7 +243,7 @@ struct Racine: View {
     private var interieur: some View {
         NavigationSplitView(columnVisibility: $m.barre) {
             List(selection: Binding(get: { m.page }, set: { if let p = $0 { m.page = p } })) {
-                Section { ligne(.accueil); ligne(.analyses); ligne(.assistant); ligne(.calendrier) }
+                Section { ligne(.accueil); ligne(.analyses); ligne(.forme); ligne(.assistant); ligne(.calendrier) }
                 Section("Ma santé") { ligne(.sante); ligne(.sang); ligne(.sport); ligne(.repas) }
                 Section("Mes écoutes") { ligne(.musique) }
                 Section("Appareils") { ligne(.relier) }
@@ -256,6 +256,7 @@ struct Racine: View {
                 switch m.page {
                 case .accueil: Accueil()
                 case .analyses: Analyses()
+                case .forme: Forme()
                 case .sante: Sante()
                 case .sang: Sang()
                 case .assistant: Assistant()
@@ -268,7 +269,7 @@ struct Racine: View {
             }
             .background { FondPage(couleur: Teinte.page(m.page)) }
             .toolbar { BoutonBarre() }
-            .toolbar { ToolbarItem(placement: .primaryAction) { if !m.etat.sante.iphone.nul && [.accueil, .analyses, .sante, .sport, .repas].contains(m.page) { BoutonDemande() } } }
+            .toolbar { ToolbarItem(placement: .primaryAction) { if !m.etat.sante.iphone.nul && [.accueil, .analyses, .forme, .sante, .sport, .repas].contains(m.page) { BoutonDemande() } } }
         }
         .dropDestination(for: URL.self) { l, _ in Task { await m.importe(l) }; return true } isTargeted: { survol = $0 }
         .overlay { if survol { RoundedRectangle(cornerRadius: 12).strokeBorder(.tint, lineWidth: 3).padding(6).allowsHitTesting(false) } }
