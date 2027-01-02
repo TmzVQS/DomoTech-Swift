@@ -41,6 +41,7 @@ struct Sport: View {
             }
             .navigationTitle("Sport")
             .toolbar {
+                ToolbarItem(placement: .automatic) { Button("Musculation", systemImage: "dumbbell.fill") { if chemin != ["muscu"] { chemin = ["muscu"] } }.help("Carnet de musculation") }
                 if !r.connus.l.isEmpty { ChoixPeriode(periode: $periode) }
                 if r.connus.l.count > 1 || !sport.isEmpty {
                     ToolbarItem(placement: .automatic) {
@@ -48,7 +49,7 @@ struct Sport: View {
                     }
                 }
             }
-            .navigationDestination(for: String.self) { Seance(id: $0).modifier(PageOuverte { if !chemin.isEmpty { chemin.removeLast() } }) }
+            .navigationDestination(for: String.self) { x in Group { if x == "muscu" { Muscu() } else { Seance(id: x) } }.modifier(PageOuverte { if !chemin.isEmpty { chemin.removeLast() } }) }
         }
         .task(id: "\(periode) \(Jour.texte(jour)) \(sport) \(m.vSante)") {
             #if DEBUG
@@ -58,6 +59,7 @@ struct Sport: View {
             if !sport.isEmpty { a["sport"] = sport }
             if let x = try? await Moteur.appel("sport.bilan", a) { if !Task.isCancelled { r = x } } else if !Task.isCancelled { r = J([String: Any]()) }
             #if DEBUG
+            if Essai.lit("MUSCU") != nil, chemin.isEmpty { chemin = ["muscu"] }
             if Essai.lit("SEANCE") != nil, chemin.isEmpty, let s = r.seances.l.first(where: { $0.trace.b }) ?? r.seances.l.first { chemin = [s.id.t] }
             #endif
         }

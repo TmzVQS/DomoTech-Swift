@@ -22,6 +22,7 @@ struct Forme: View {
         Defile {
             Fraicheur()
             CarteProfil(f: f)
+            CarteVie { if !$0.endurance.nul { CarteEndurance(e: $0.endurance) } }
             if !f.liste.l.isEmpty { TitreGroupe("Ce que vous pouvez viser"); Grille(mini: 340) { ForEach(f.liste.l, id: \.cle.t) { CarteRepere(r: $0) } } }
             if !f.effort.nul { TitreGroupe("Pendant le sport"); CarteEffort(e: f.effort) }
             Text(mentionConseils).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

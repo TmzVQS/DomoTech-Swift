@@ -60,11 +60,15 @@ fn main() -> anyhow::Result<()> {
         met("sleep_total", tot[0] + tot[1] + tot[2]); met("sleep_deep", tot[0]); met("sleep_rem", tot[1]); met("sleep_light", tot[2]); met("sleep_awake", tot[4]);
         met("hrv_sdnn", 50.0 * forme + (tot[0] + tot[1] + tot[2] - 440.0) * 0.09 + h.entre(-7.0, 7.0)); met("hr_resting", 55.0 + (1.0 - forme) * 30.0 - (tot[0] + tot[1] + tot[2] - 440.0) * 0.02 + h.entre(-1.6, 1.6));
         veille = pas;
+        if i < 29 { j.heures.entry("hr_avg".into()).or_default().insert(d, (0..24).map(|x| (i > 0 || x < 14).then(|| (66.0 + (x % 4) as f64 + h.entre(-2.0, 2.0) + if (x + i as usize) % 11 == 0 { 9.0 } else { 0.0 }) as f32)).collect()); }
+        if i > 0 && i < 60 { for (k, v) in [("vit_d", 4.0), ("iron", 9.5), ("calcium", 820.0), ("magnesium", 310.0), ("vit_b12", 4.6), ("vit_c", 96.0), ("potassium", 3100.0), ("zinc", 10.5)] { j.jours.entry(k.into()).or_default().insert(d, v * h.entre(0.8, 1.2)); } }
+        if i % 9 == 4 { j.jours.entry("s_headache".into()).or_default().insert(d, 1.0); }
+        if i == 12 { j.jours.entry("alert_apnea".into()).or_default().insert(d, 1.0); }
         j.nuits.insert(d, n);
         if i < 8 {
             let v: Vec<Option<f32>> = (0..24).map(|x| ((7..=22).contains(&x) && (i > 0 || x < 15)).then(|| (pas / 16.0 * h.entre(0.2, 1.8)) as f32)).collect();
             j.heures.entry("steps".into()).or_default().insert(d, v);
-            for (k, a, b) in [("hr_avg", 58.0, 88.0), ("hr_min", 47.0, 57.0), ("hr_max", 90.0, 150.0)] { let l = (0..24).map(|_| Some(h.entre(a, b) as f32)).collect(); j.heures.entry(k.into()).or_default().insert(d, l); }
+            for (k, a, b) in [("hr_min", 47.0, 57.0), ("hr_max", 90.0, 150.0)] { let l = (0..24).map(|_| Some(h.entre(a, b) as f32)).collect(); j.heures.entry(k.into()).or_default().insert(d, l); }
         }
     }
     j.repas = repas;
@@ -99,8 +103,15 @@ fn main() -> anyhow::Result<()> {
         for (k, heure) in [(0, 8.5), (1, 19.0)] {
             if i == 0 && k == 1 { continue; }
             c.donnees.ressentis.push(domotech_moteur::bienetre::Ressenti { id: format!("{i}-{k}"), t: ms(d, heure * 60.0), humeur: v(3.2 + (n - 430.0) / 45.0 + h.entre(-1.0, 1.0)), energie: v(3.0 + (n - 430.0) / 40.0 + h.entre(-0.8, 0.8)), stress: v(h.entre(1.0, 4.0)),
-                note: if i == 2 { "Balade au bord du lac, ça fait du bien.".into() } else { String::new() }, ..Default::default() });
+                marques: if k == 1 && i % 4 == 0 { vec!["Écran au lit".into()] } else { vec![] }, note: if i == 2 { "Balade au bord du lac, ça fait du bien.".into() } else { String::new() }, ..Default::default() });
         }
+    }
+    // Dix séances de musculation, un peu plus lourdes à chaque fois
+    for k in 0..10u64 {
+        let d = ms(auj - Days::new(1 + k * 4), 1080.0);
+        let c2 = (9 - k) as f64 * 2.5;
+        let e = |nom: &str, n: usize, reps: u32, kg: f64| domotech_moteur::muscu::Exercice { nom: nom.into(), series: vec![domotech_moteur::muscu::Serie { reps, kg }; n] };
+        c.donnees.muscu_iphone.push(domotech_moteur::muscu::Entrainement { id: format!("d{k}"), debut: d, fin: d + 3_000_000, exercices: vec![e("Squat", 4, 8, 60.0 + c2), e("Développé couché", 3, 12, 40.0 + c2), e("Tractions", 3, 8, 0.0)], note: String::new() });
     }
     c.donnees.taille_cm = Some(174.0);
     c.donnees.naissance = NaiveDate::from_ymd_opt(1992, 4, 18);

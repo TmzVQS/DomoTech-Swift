@@ -23,6 +23,7 @@ struct Bouger: View {
     var body: some View {
         PageSoin(titre: "Bouger", quoi: "quoi faire chaque jour") { r in
             CarteJournee(j: r.journee)
+            if !r.vie.reserve.nul { CarteReserve(r: r.vie.reserve) }
             if !r.objectif.nul { CarteObjectif(o: r.objectif) }
             Deux { CarteBilanSemaine(s: r.semaine) } b: { if !r.calmes.nul { CarteCalmes(c: r.calmes) }; CartePause() }
             Text(mentionConseils).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -36,7 +37,8 @@ struct BienEtre: View {
             let b = r.bien
             if let t = b.soutien.s { CarteSoutien(texte: t) }
             let vide = (b.aujourdhui.l + b.avant.l).isEmpty
-            Deux { CarteRessenti(); if !vide { CarteRespire(pourquoi: b.respire.s) } } b: { if vide { CarteRespire(pourquoi: b.respire.s) } else { CarteMoments(b: b) } }
+            Deux { CarteRessenti(marques: b.marques.textes); if !vide { CarteRespire(pourquoi: b.respire.s) } } b: { if vide { CarteRespire(pourquoi: b.respire.s) } else { CarteMoments(b: b) } }
+            if !r.vie.tension.nul { CarteTension(t: r.vie.tension) }
             TitreGroupe("Ce qui vous réussit")
             ExpliqueLiens(b: b)
             if b.reussit.l.isEmpty { Carte { Label("Rien d'assez net pour l'instant. Il faut au moins 40 jours avec les deux mesures, et un lien qui ne puisse pas être dû au hasard.", systemImage: "point.3.connected.trianglepath.dotted").foregroundStyle(.secondary) } }
@@ -45,6 +47,23 @@ struct BienEtre: View {
             Text(mentionConseils).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
+}
+
+/// Le carnet de musculation, ouvert depuis Sport.
+struct Muscu: View {
+    @State private var r = J()
+    var body: some View {
+        Defile { if r.nul { ProgressView().frame(maxWidth: .infinity) } else { ContenuMuscu(r: r) } }.navigationTitle("Musculation")
+            .task(id: Modele.ici.vSante) { if let x = await Moteur.page("muscu") { r = x } }
+    }
+}
+
+/// Une carte tirée de la page « vie », pour les autres pages.
+struct CarteVie<C: View>: View {
+    @ViewBuilder let contenu: (J) -> C
+    @State private var r = J()
+    // Une pile, même vide, existe à l'écran : un groupe vide ne lancerait jamais la lecture
+    var body: some View { VStack(spacing: 0) { contenu(r) }.task(id: Modele.ici.vSante) { if let x = await Moteur.page("bienetre") { r = x.vie } } }
 }
 
 /// Deux colonnes, chacune à sa hauteur ; l'une sous l'autre quand la fenêtre est étroite.

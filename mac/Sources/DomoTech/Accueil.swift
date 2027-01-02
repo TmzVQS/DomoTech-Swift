@@ -12,6 +12,7 @@ struct Accueil: View {
     @State private var sang = J()
     @State private var soin = J()
     /// Le ressenti est facultatif : il se retire de cette page.
+    @AppStorage("alertesVues") private var alertesVues = ""
     @AppStorage("ressentiAccueil") private var ressenti = true
 
     var body: some View {
@@ -23,14 +24,17 @@ struct Accueil: View {
             if m.etat.maj.version.s != nil { BandeMaj() }
             if rien { PremierPas() }
             Fraicheur()
+            let alertes = CarteAlertes.restent(soin.vie.alertes.l, alertesVues)
+            if !alertes.isEmpty { CarteAlertes(l: alertes) }
             if !soin.journee.nul, !m.etat.sante.vide.b {
                 Button { m.page = .bouger } label: { CarteJournee(j: soin.journee).contentShape(Rectangle()) }.buttonStyle(.carte)
+                if !soin.vie.reserve.nul { CarteReserve(r: soin.vie.reserve) }
                 // Le dimanche et le lundi, le bilan attend son objectif
                 if soin.semaine.choisi.nul, !soin.semaine.lignes.l.isEmpty, [1, 2].contains(Jour.cal.component(.weekday, from: Jour.aujourdhui)) { CarteBilanSemaine(s: soin.semaine) }
                 else if !soin.objectif.nul { CarteObjectif(o: soin.objectif) }
             }
             if let t = soin.bien.soutien.s { CarteSoutien(texte: t) }
-            if ressenti, !m.etat.sante.vide.b { CarteRessenti().contextMenu { Button("Ne plus proposer ici (toujours dans Bien-être)") { ressenti = false } } }
+            if ressenti, !m.etat.sante.vide.b { CarteRessenti(marques: soin.bien.marques.textes).contextMenu { Button("Ne plus proposer ici (toujours dans Bien-être)") { ressenti = false } } }
             let bilans = Bilan.lit(analyse)
             if !bilans.isEmpty { Grille(mini: 250) { ForEach(bilans) { b in Button { m.page = .analyses } label: { TuileBilan(b: b) }.buttonStyle(.carte) } } }
             TitreGroupe("En bref")

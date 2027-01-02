@@ -9,6 +9,7 @@ pub mod ia;
 pub mod iphone;
 pub mod maj;
 pub mod mesures;
+pub mod muscu;
 pub mod analyse;
 pub mod conseils;
 pub mod repas;
@@ -16,6 +17,7 @@ pub mod sang;
 pub mod sante;
 pub mod sport;
 pub mod tableau;
+pub mod vie;
 
 use anyhow::{anyhow, bail, Context, Result};
 use entrepot::pairing::{pairing_uri, Identity};
@@ -282,10 +284,13 @@ fn appel(texte: &str) -> Result<Value> {
         }
         // ---------- Bouger et bien-être ----------
         "bienetre" => { let b = appel(r#"{"m":"analyse"}"#)?; bienetre::page(&*vue()?, &b, auj, bienetre::minute()) }
-        "ressenti.ajoute" | "ressenti.retire" | "ressenti.efface" | "objectif.choisit" => {
+        "muscu" => muscu::page(&*vue()?, auj),
+        "ressenti.ajoute" | "ressenti.retire" | "muscu.garde" | "muscu.retire" | "ressenti.efface" | "objectif.choisit" => {
             let t = chrono::Local::now().timestamp_millis();
             let r = change(&|d| match methode {
                 "ressenti.ajoute" => bienetre::ajoute(d, &a, t),
+                "muscu.garde" => muscu::garde(d, &a),
+                "muscu.retire" => muscu::retire(d, a["id"].as_str().context("id")?),
                 "ressenti.retire" => bienetre::retire(d, a["id"].as_str().context("id")?),
                 "ressenti.efface" => { d.ressentis.clear(); d.ressentis_iphone.clear(); Ok(Value::Null) }
                 _ => bienetre::choisit(d, &a, auj, t),

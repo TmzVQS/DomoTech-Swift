@@ -83,6 +83,7 @@ struct RepasSante: View {
                 let haut = r.aliments[0].kcal.n
                 Carte { ForEach(r.aliments.l, id: \.nom.t) { ligne($0.nom.t, "\($0.fois.i) fois · \(nombre($0.kcal.n)) kcal", $0.kcal.n / max(1, haut)) } }
             }
+            CarteVie { if !$0.micro.nul { CarteMicro(m: $0.micro) } }
             if !r.sources.l.isEmpty { Text("Repas notés dans \(r.sources.textes.joined(separator: ", ")), reçus par Santé.").font(.caption).foregroundStyle(.secondary) }
         }
     }

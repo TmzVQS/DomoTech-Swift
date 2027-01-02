@@ -618,6 +618,18 @@ Photos** (AirDrop suffit). L'appli Rust reste l'appli de Mac/Linux/Windows sur `
   prudence et médecin, pas d'effort. Humeur basse 70 % d'au moins 5 jours notés sur 14 : inviter à en parler, 3114. Jamais de note globale de
   bien-être, de stress deviné par le cœur, de série à ne pas casser, ni de rappel pour noter son humeur. Un lien ne présente jamais l'alcool,
   manger plus ou se coucher tard comme une bonne idée (`juge`).
+- **Compagnon de vie (2.9.0, `vie.rs`, `muscu.rs`, `Vie.swift` commun avec l'iPhone)** : demande de l'utilisateur, tout ce que Santé contient, expliqué
+  simplement, et de quoi rivaliser avec Bevel sans IA en ligne. Moni-vie iPhone ≥ 2.7.0 lit les types manquants (vitamines et minéraux,
+  symptômes, alertes, audition, souffle, fauteuil, autres sports, effort noté) ; jamais envoyés à Android.
+  **Réserve d'énergie** : estimation maison (0,55 × récupération + 0,45 × nuit au réveil, puis heures, sport, heures tendues), toujours dite « estimation ».
+  **Tension du corps** : pouls des heures calmes contre celles des 28 jours d'avant (médiane, au moins 4 jours). Elle remplace la règle « pas de stress
+  deviné par le cœur » par celle-ci : ne jamais écrire que c'est du stress, toujours citer les autres causes, ne jamais juger une heure en
+  mouvement, en séance, juste après, ou endormie. Toujours pas de note globale de bien-être.
+  **Alertes** : ce que Santé a signalé, avec quoi faire ; une douleur à la poitrine ou un malaise noté arrête tout conseil de sport.
+  **Vitamines** : repères EFSA, seulement les jours notés presque en entier, et jamais « carence » : seule une prise de sang le dit.
+  **Âge de l'endurance** : VO₂ max contre le milieu de la population (Cooper) ; jamais un « âge biologique » du corps entier.
+  **Journal** : étiquettes comparées aux autres jours notés, dans le même test contre le hasard ; un risque (alcool, tabac…) n'est jamais présenté
+  comme une bonne idée. **Musculation** : chaque série validée est écrite tout de suite ; réunie à la séance de la montre au même moment.
 - **Ressentis de l'iPhone** : `<Ressentis>` et `<ObjectifSemaine>` dans l'envoi vers le Mac seulement. Partage coupé au départ : liste vide =
   le Mac efface sa copie ; élément absent = rien ne change. Objectif : iPhone → Mac, le dernier choix gagne. Ce qui est noté sur le Mac y reste.
 - **Petites pauses (`Pause.swift`)** : rien entre 22 h et 8 h, ni pendant un appel ou un film. « -soinEssai » et `ENTREPOT_PAUSE` : essais.
